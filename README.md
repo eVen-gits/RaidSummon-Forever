@@ -1,33 +1,63 @@
-# RaidSummon
+# RaidSummon Forever
 
-## Download
-https://www.curseforge.com/wow/addons/raidsummon
+A summon list for Warlocks on **WoW Forever** (interface 16001).
 
-## Classic Season of Discovery
-Guess im in for the fun, stay tuned for updates and donate ;)  
+RaidSummon Forever is based on [RaidSummon](https://github.com/isitLoVe/RaidSummon)
+([CurseForge](https://www.curseforge.com/wow/addons/raidsummon)) by
+Tyche-Wild Growth (isitLoVe), and is released under the same licence, GPL-3.0.
+See [CHANGES.md](CHANGES.md) for what was modified.
+
+## Based on RaidSummon
+
+- Original addon: https://github.com/isitLoVe/RaidSummon
+- Original on CurseForge: https://www.curseforge.com/wow/addons/raidsummon
+
+The addon folder is `RaidSummonForever` and its saved variables are
+`RaidSummonForeverDB`, so it can be installed beside the original.
+Both versions use the same addon message prefixes and can sync with each other.
 
 ## Usage
-Raidmembers can type a special keyword in the raidchat (123, summon, sum or port)  
-Their names will be added to the summon list and syned to all warlocks using the addon  
-The name can be left clicked to target the raidmember  
-CTRL+left click to remove a member from the list (synced - name will be removed from all addon users)  
-Finally summon the member with right click and send a message to the raid / whisper (member will be removed from the list - synced)  
-Drag the frame by holding SHIFT+left click  
-![RaidSummon Frame](https://raw.githubusercontent.com/isitLoVe/RaidSummon/master/pics/RaidSummon_Frame.PNG)
-![RaidSummon RightClick](https://raw.githubusercontent.com/isitLoVe/RaidSummon/master/pics/RaidSummon_RightClick.PNG)
-![RaidSummon Whisper](https://raw.githubusercontent.com/isitLoVe/RaidSummon/master/pics/RaidSummon_Whisper.PNG)
 
-## Configuration
-Open the configuration menu with /rs config or /raidsummon config or via the addon menu  
-![RaidSummon Help](https://raw.githubusercontent.com/isitLoVe/RaidSummon/master/pics/RaidSummon_Help.PNG)
+Raid members type a keyword in chat (`123`, or a word starting with `sum` or `port`).
+Their names are added to the raid board and synced to every Warlock using the addon.
 
-## Combat Lockdown
-Due to Blizzard restrictions it is not possible to update the summon frame during combat, however after leaving combat it may take up to 10 seconds for the name to be displayed.
+The raid board shows:
+
+- **Waiting**: who asked, how long ago, and a Summon button. Warlocks are listed first.
+  Left-click a row to target the player, right-click to cast Ritual of Summoning on
+  the current target, Ctrl+left-click to remove the player from every user's list.
+  The Summon button casts on that player directly.
+- **Also away**: raid members in another zone. Click a row to add them to the list.
+- **Here**: everyone else in the raid.
+
+Summoning announces the player and zone by whisper and in raid chat (configurable)
+and removes the player from the list for everybody. Drag the window by its title bar.
+Commands: `/rs` or `/raidsummon` (`config`, `toggle`, `list`, `clear`, `add`, `addall`,
+`remove`, `kwlist`, `kwadd`, `kwremove`). The raid frame menu has Add and Remove entries.
+
+## Settings
+
+Open them from the window's Options button, `/rs config`, or Game Menu > Options > AddOns.
+
+## Limits on Forever
+
+- Inside dungeons, raids and boss fights the game hides chat text from addons.
+  Keywords are not heard there; add players with the raid frame menu or `/rs add`.
+- The window list changes only out of combat. It is redrawn when combat ends.
+- Meeting stones do not summon on Forever, so the Summoning Stone option is gone.
+
+## Development
+
+Tests run without the game client:
+
+```
+lua5.1 tests/run.lua
+```
+
+Tagging a commit `vX.Y.Z` runs `.github/workflows/release.yml`, which attaches
+`RaidSummonForever-vX.Y.Z.zip` to the GitHub release.
 
 ## Bugs
-Please report any bugs to my GitHub site at https://github.com/isitLoVe/RaidSummon/issues
 
-## Support RaidSummon development
-If you want new features or are able to code a nicer interface, (FrameXML) feel free to send a pull request via Github.  
-I am not a full time developer. It is either play the game or try to add new features to the addon (guess the priority :D).  
-[![paypal](https://www.paypalobjects.com/en_US/DK/i/btn/btn_donateCC_LG.gif)](https://www.paypal.com/donate?hosted_button_id=EV2ARKPS8G2DW)
+Please report bugs at https://github.com/eVen-gits/RaidSummon-Forever/issues.
+For the original addon, see https://github.com/isitLoVe/RaidSummon/issues.

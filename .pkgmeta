@@ -1,0 +1,14 @@
+package-as: RaidSummonForever
+
+enable-nolib-creation: no
+
+ignore:
+  - tests
+  - pics
+  - .github
+  - README.md
+  - CHANGES.md
+
+manual-changelog:
+  filename: CHANGES.md
+  markup-type: markdown

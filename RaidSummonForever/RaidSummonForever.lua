@@ -1,0 +1,731 @@
+-- RaidSummon Forever: a port of RaidSummon (Tyche-Wild Growth / isitLoVe, GPL-3.0)
+-- to WoW Forever. See README.md for the list of changes.
+RaidSummonForever = LibStub("AceAddon-3.0"):NewAddon("RaidSummonForever", "AceConsole-3.0", "AceEvent-3.0", "AceTimer-3.0", "AceComm-3.0")
+local RS = RaidSummonForever
+local L = LibStub("AceLocale-3.0"):GetLocale("RaidSummonForever", true)
+
+-- Forever marks chat text and sender as secret inside instances, where string
+-- functions on them raise an error. Older clients have no such function.
+local issecretvalue = issecretvalue or function() return false end
+
+local MIN_SUMMON_MANA = 300
+local TOC_NAME = "RaidSummonForever"
+
+--set options
+local options = {
+	name = "RaidSummon Forever",
+	handler = RS,
+	type = "group",
+	args = {
+		options = {
+			type = "group",
+			name = L["OptionGroupOptionsName"],
+			order = 10,
+			inline = true,
+			args = {
+				whisper = {
+					type = "toggle",
+					name = L["OptionWhisperName"],
+					desc = L["OptionWhisperDesc"],
+					get = "GetOptionWhisper",
+					set = "SetOptionWhisper",
+					order = 11,
+				},
+				raidmsg = {
+					type = "toggle",
+					name = L["OptionRaidmsgName"],
+					desc = L["OptionRaidmsgDesc"],
+					get = "GetOptionRaidmsg",
+					set = "SetOptionRaidmsg",
+					order = 12,
+				},
+				zone = {
+					type = "toggle",
+					name = L["OptionZoneName"],
+					desc = L["OptionZoneDesc"],
+					get = "GetOptionZone",
+					set = "SetOptionZone",
+					order = 13,
+				},
+				flashwindow = {
+					type = "toggle",
+					name = L["OptionFlashwindowName"],
+					desc = L["OptionFlashwindowDesc"],
+					get = "GetOptionFlashwindow",
+					set = "SetOptionFlashwindow",
+					order = 14,
+				},
+			}
+		},
+		commands = {
+			type = "group",
+			name = L["OptionGroupCommandsName"],
+			order = 20,
+			inline = true,
+			args = {
+				toggle = {
+					type = "execute",
+					name = L["OptionToggleName"],
+					desc = L["OptionToggleDesc"],
+					func = "ExecuteToggle",
+					order = 21,
+				},
+				list = {
+					type = "execute",
+					name = L["OptionListName"],
+					desc = L["OptionListDesc"],
+					func = "ExecuteList",
+					order = 22,
+				},
+				clear = {
+					type = "execute",
+					name = L["OptionClearName"],
+					desc = L["OptionClearDesc"],
+					func = "ExecuteClear",
+					order = 23,
+				},
+				addall = {
+					type = "execute",
+					name = L["OptionAddAllName"],
+					desc = L["OptionAddAllDesc"],
+					func = "ExecuteAddAll",
+					order = 24,
+				},
+				add = {
+					type = "input",
+					name = L["OptionAddName"],
+					desc = L["OptionAddDesc"],
+					set = "SetOptionAdd",
+					multiline = false,
+					order = 25,
+				},
+				remove = {
+					type = "input",
+					name = L["OptionRemoveName"],
+					desc = L["OptionRemoveDesc"],
+					set = "SetOptionRemove",
+					multiline = false,
+					guiHidden = true,
+					order = 26,
+				},
+				removesel = {
+					type = "select",
+					name = L["OptionRemoveName"],
+					desc = L["OptionRemoveDesc"],
+					set = "SetOptionRemove",
+					values = "ValuesRemoveSel",
+					style = "dropdown",
+					order = 27,
+				},
+			},
+		},
+		keywords = {
+			type = "group",
+			name = L["OptionGroupKeywordsName"],
+			order = 30,
+			inline = true,
+			args = {
+				kwdescription = {
+					type = "description",
+					name = L["OptionKWDescription"],
+					order = 31,
+				},
+				kwlist = {
+					type = "execute",
+					name = L["OptionKWListName"],
+					desc = L["OptionKWListDesc"],
+					func = "ExecuteKWList",
+					order = 32,
+				},
+				kwadd = {
+					type = "input",
+					name = L["OptionKWAddName"],
+					desc = L["OptionKWAddDesc"],
+					set = "SetKWAdd",
+					multiline = false,
+					order = 33,
+				},
+				kwremove = {
+					type = "input",
+					name = L["OptionKWRemoveName"],
+					desc = L["OptionKWRemoveDesc"],
+					set = "SetKWRemove",
+					order = 34,
+					guiHidden = true,
+				},
+				kwremovesel = {
+					type = "select",
+					name = L["OptionKWRemoveName"],
+					desc = L["OptionKWRemoveDesc"],
+					values = "ValuesKWRemoveSel",
+					style = "dropdown",
+					set = "SetKWRemoveSel",
+					order = 35,
+				},
+			},
+		},
+		help = {
+			type = "execute",
+			name = L["OptionHelpName"],
+			desc = L["OptionHelpDesc"],
+			func = "ExecuteHelp",
+			guiHidden = true,
+		},
+		config = {
+			type = "execute",
+			name = L["OptionConfigName"],
+			desc = L["OptionConfigDesc"],
+			func = "ExecuteConfig",
+			guiHidden = true,
+		},
+	},
+}
+
+
+local defaults = {
+	profile = {
+		whisper = true,
+		raidmsg = true,
+		zone = true,
+		flashwindow = true,
+		keywordsinit = false,
+	},
+}
+
+local function hasValue(tab, val)
+	for _, v in ipairs(tab) do
+		if v == val then return true end
+	end
+	return false
+end
+
+local function indexOf(tab, val)
+	for i, v in ipairs(tab) do
+		if v == val then return i end
+	end
+	return nil
+end
+
+function RS:hasValue(tab, val) return hasValue(tab, val) end
+function RS:getIndexbyValue(tab, val) return indexOf(tab, val) end
+
+local function getMetadata(field)
+	return C_AddOns.GetAddOnMetadata(TOC_NAME, field)
+end
+
+function RS:OnInitialize()
+	self.db = LibStub("AceDB-3.0"):New("RaidSummonForeverDB", defaults, true)
+	self.db.RegisterCallback(self, "OnNewProfile", "RefreshConfig")
+	self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
+	self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
+	self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+
+	LibStub("AceConfigRegistry-3.0"):RegisterOptionsTable(TOC_NAME, options)
+	self.optionsFrame, self.categoryID = LibStub("AceConfigDialog-3.0"):AddToBlizOptions(TOC_NAME, L["RaidSummon"])
+
+	local optionsProfile = LibStub("AceDBOptions-3.0"):GetOptionsTable(self.db)
+	LibStub("AceConfigRegistry-3.0"):RegisterOptionsTable(TOC_NAME .. "-Profiles", optionsProfile)
+	LibStub("AceConfigDialog-3.0"):AddToBlizOptions(TOC_NAME .. "-Profiles", "Profiles", L["RaidSummon"])
+
+	self:RegisterChatCommand("rs", "ChatCommand")
+	self:RegisterChatCommand("raidsummon", "ChatCommand")
+
+	-- Chat message prefixes are the original addon's, so both addons' users can sync.
+	-- Ace3 comm prefixes are limited to 16 characters.
+	COMM_PREFIX_ADD = "RSADD"
+	COMM_PREFIX_ADD_MANUAL = "RSADDM"
+	COMM_PREFIX_REMOVE = "RSRM"
+	COMM_PREFIX_REMOVE_MANUAL = "RSRMM"
+	COMM_PREFIX_ADD_ALL = "RSADDALL"
+
+	self:RegisterComm(COMM_PREFIX_ADD)
+	self:RegisterComm(COMM_PREFIX_ADD_MANUAL)
+	self:RegisterComm(COMM_PREFIX_REMOVE)
+	self:RegisterComm(COMM_PREFIX_REMOVE_MANUAL)
+	self:RegisterComm(COMM_PREFIX_ADD_ALL)
+
+	self.list = {}       -- names waiting for a summon, in request order
+	self.since = {}      -- name -> GetTime() of the request
+	self.outbox = {}     -- addon messages held back by the chat lockdown
+	self.rosterDirty = false
+
+	if not self.db.profile.keywordsinit then
+		self.db.profile.keywords = { "^123$", "^sum", "^port" }
+		self.db.profile.keywordsinit = true
+	end
+end
+
+function RS:OnEnable()
+	self:Print(L["AddonEnabled"](getMetadata("Version"), getMetadata("Author")))
+	self:RegisterEvent("GROUP_JOINED", "GroupEvent")
+	self:RegisterEvent("GROUP_LEFT", "GroupEvent")
+	self:RegisterEvent("GROUP_ROSTER_UPDATE")
+	self:RegisterEvent("PLAYER_REGEN_ENABLED")
+	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", "FlushOutbox")
+	for _, event in ipairs({ "CHAT_MSG_RAID", "CHAT_MSG_PARTY", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER" }) do
+		self:RegisterEvent(event, "msgParser")
+	end
+
+	-- Raid frame menu entries
+	local function addEntries(ownerRegion, rootDescription, contextData)
+		rootDescription:CreateDivider()
+		rootDescription:CreateTitle(L["RaidSummonTitle"])
+		rootDescription:CreateButton(L["OptionAddName"], function() RS:SetOptionAdd(nil, contextData.name) end)
+		rootDescription:CreateButton(L["OptionRemoveName"], function() RS:SetOptionRemove(nil, contextData.name) end)
+	end
+	Menu.ModifyMenu("MENU_UNIT_RAID_PLAYER", addEntries)
+	Menu.ModifyMenu("MENU_UNIT_SELF", addEntries)
+
+	self:CreateBoard()
+end
+
+function RS:OnDisable()
+	self:Print(L["AddonDisabled"])
+	self.list, self.since = {}, {}
+end
+
+-- Chat parsing -------------------------------------------------------------
+
+-- Returns true when the line asks for a summon. Secret values are never read.
+function RS:LineMatches(text, sender)
+	if type(text) ~= "string" or type(sender) ~= "string" or sender == "" then return false end
+	if issecretvalue(text) or issecretvalue(sender) then return false end
+	for _, pattern in ipairs(self.db.profile.keywords) do
+		-- a user-typed keyword can be a malformed pattern; skip it instead of
+		-- breaking every later chat line
+		local ok, found = pcall(string.find, text, pattern)
+		if ok and found then return true end
+	end
+	return false
+end
+
+function RS:msgParser(eventName, text, playerName, languageName, channelName, playerName2)
+	local sender = playerName2
+	if type(sender) ~= "string" or sender == "" or issecretvalue(sender) then sender = playerName end
+	if self:LineMatches(text, sender) then
+		self:Send(COMM_PREFIX_ADD, sender, "RAID")
+	end
+end
+
+-- Addon messages --------------------------------------------------------------
+
+local function inLockdown()
+	return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
+end
+
+-- During boss fights addon messages are refused. Hold them and send them once
+-- the restriction ends, so a request typed before the pull is not lost.
+function RS:Send(prefix, message, distribution)
+	if inLockdown() then
+		table.insert(self.outbox, { prefix, message, distribution })
+		self:ScheduleTimer("FlushOutbox", 2)
+		return
+	end
+	self:SendCommMessage(prefix, message, distribution)
+end
+
+function RS:FlushOutbox()
+	if #self.outbox == 0 then return end
+	if inLockdown() then
+		self:ScheduleTimer("FlushOutbox", 2)
+		return
+	end
+	local pending = self.outbox
+	self.outbox = {}
+	for _, m in ipairs(pending) do
+		self:SendCommMessage(m[1], m[2], m[3])
+	end
+end
+
+-- Roster and list -------------------------------------------------------------
+
+function RS:getRaidMembers()
+	if not IsInRaid() then return nil end
+	local members = GetNumGroupMembers()
+	if members <= 0 then return nil end
+	local roster = {}
+	local zone = GetZoneText()
+	for i = 1, members do
+		local rName, _, _, _, rClass, rfileName, rZone = GetRaidRosterInfo(i)
+		if rName and rClass and rfileName then
+			roster[i] = { rIndex = i, rName = rName, rClass = rClass, rfileName = rfileName, rZone = rZone }
+		end
+	end
+	RaidSummonRaidMembersDB = roster
+	return roster
+end
+
+local function inRoster(roster, name)
+	for _, m in pairs(roster or {}) do
+		if m.rName == name then return true end
+	end
+	return false
+end
+
+function RS:AddToList(name)
+	if hasValue(self.list, name) then return false end
+	table.insert(self.list, name)
+	self.since[name] = GetTime()
+	return true
+end
+
+function RS:RemoveFromList(name)
+	local i = indexOf(self.list, name)
+	if not i then return false end
+	table.remove(self.list, i)
+	self.since[name] = nil
+	return true
+end
+
+function RS:GroupEvent()
+	self.list, self.since = {}, {}
+	self:UpdateList()
+end
+
+function RS:GROUP_ROSTER_UPDATE()
+	local roster = self:getRaidMembers()
+	-- walk backwards: removing while walking forwards skips the next name
+	for i = #self.list, 1, -1 do
+		if not inRoster(roster, self.list[i]) then
+			self.since[self.list[i]] = nil
+			table.remove(self.list, i)
+		end
+	end
+	self:UpdateList()
+end
+
+function RS:PLAYER_REGEN_ENABLED()
+	self:FlushOutbox()
+	if self.rosterDirty then self:UpdateList() end
+end
+
+-- Sync ------------------------------------------------------------------------
+
+function RS:OnCommReceived(prefix, message, distribution, sender)
+	if prefix == COMM_PREFIX_ADD or prefix == COMM_PREFIX_ADD_MANUAL then
+		local roster = self:getRaidMembers()
+		if inRoster(roster, message) and self:AddToList(message) then
+			if prefix == COMM_PREFIX_ADD_MANUAL then
+				print(L["MemberAdded"](message, sender))
+			end
+			self:UpdateList()
+			if self.db.profile.flashwindow then FlashClientIcon() end
+		end
+	elseif prefix == COMM_PREFIX_REMOVE or prefix == COMM_PREFIX_REMOVE_MANUAL then
+		if self:RemoveFromList(message) then
+			if prefix == COMM_PREFIX_REMOVE_MANUAL then
+				print(L["MemberRemoved"](message, sender))
+			end
+			self:UpdateList()
+		end
+	elseif prefix == COMM_PREFIX_ADD_ALL then
+		if not IsInRaid() then return end
+		local roster = self:getRaidMembers()
+		local zone = GetZoneText()
+		if zone == "" then zone = nil end
+		for _, m in pairs(roster or {}) do
+			-- only add players who are not in the current zone
+			if zone ~= m.rZone then self:AddToList(m.rName) end
+		end
+		self:UpdateList()
+		print(L["AddAllMessage"])
+	end
+end
+
+-- Summoning -------------------------------------------------------------------
+
+-- Checks run before the Ritual of Summoning is cast. Returns true when the
+-- cast should go ahead; announces and syncs the removal when it does.
+function RS:PrepareSummon(name, unitIsExplicit)
+	if InCombatLockdown() then
+		print(L["Lockdown"])
+		return false
+	end
+	local _, classFilename = UnitClass("player")
+	if classFilename ~= "WARLOCK" then return false end
+	if not self:getRaidMembers() then
+		print(L["noRaid"])
+		return false
+	end
+	-- A cast through the Summon button names its unit, so the target does not
+	-- matter. A right-click on a row casts on the current target, which must be
+	-- the player on the row.
+	if not unitIsExplicit then
+		local targetname, targetrealm = UnitName("target")
+		if targetname == nil then return false end
+		if targetrealm ~= nil and targetrealm ~= "" then
+			targetname = targetname .. "-" .. targetrealm
+		end
+		if targetname ~= name then
+			print(L["TargetMissmatch"](targetname, name))
+			return false
+		end
+	end
+	if UnitPower("player") < MIN_SUMMON_MANA then
+		print(L["NotEnoughMana"])
+		return false
+	end
+	self:sendChatMsg(name)
+	if hasValue(self.list, name) then
+		self:Send(COMM_PREFIX_REMOVE, name, "RAID")
+	end
+	return true
+end
+
+function RS:RequestRemoval(name)
+	if hasValue(self.list, name) then
+		self:Send(COMM_PREFIX_REMOVE_MANUAL, name, "RAID")
+	end
+end
+
+local function say(message, chatType, target)
+	C_ChatInfo.SendChatMessage(message, chatType, nil, target)
+end
+
+function RS:sendChatMsg(targetname)
+	local zonetext, subzonetext = GetZoneText(), GetSubZoneText()
+	if zonetext == "" then zonetext = nil end
+	if subzonetext == "" then subzonetext = nil end
+	local p = self.db.profile
+
+	if p.zone and p.whisper and zonetext and subzonetext then
+		say(L["SummonAnnounceWZS"](zonetext, subzonetext), "WHISPER", targetname)
+	elseif p.zone and p.whisper and zonetext then
+		say(L["SummonAnnounceWZ"](zonetext), "WHISPER", targetname)
+	elseif not p.zone and p.whisper then
+		say(L["SummonAnnounceW"], "WHISPER", targetname)
+	end
+
+	local channel
+	if IsInRaid() then channel = "RAID" elseif IsInGroup() then channel = "PARTY" else channel = "SAY" end
+
+	if p.zone and p.raidmsg and zonetext and subzonetext then
+		say(L["SummonAnnounceRZS"](targetname, zonetext, subzonetext), channel)
+	elseif p.zone and p.raidmsg and zonetext then
+		say(L["SummonAnnounceRZ"](targetname, zonetext), channel)
+	elseif not p.zone and p.raidmsg then
+		say(L["SummonAnnounceR"](targetname), channel)
+	end
+end
+
+-- Window model ----------------------------------------------------------------
+
+-- Splits the raid into waiting, away (other zone) and here. Warlocks that are
+-- waiting come first. No frame code here, so it can be tested without a client.
+function RS:BuildModel()
+	local model = { waiting = {}, away = {}, here = {}, total = 0 }
+	local roster = self:getRaidMembers()
+	if not roster then return model end
+	local zone = GetZoneText()
+	if zone == "" then zone = nil end
+	local byName = {}
+	for _, m in pairs(roster) do
+		byName[m.rName] = m
+		model.total = model.total + 1
+	end
+	local now = GetTime()
+	for _, name in ipairs(self.list) do
+		local m = byName[name]
+		if m then
+			table.insert(model.waiting, {
+				name = name, index = m.rIndex, fileName = m.rfileName, zone = m.rZone,
+				vip = m.rfileName == "WARLOCK", waited = now - (self.since[name] or now),
+			})
+		end
+	end
+	-- stable: table.sort is not, and equal rows would flicker between refreshes
+	for i, w in ipairs(model.waiting) do w.order = i end
+	table.sort(model.waiting, function(a, b)
+		if a.vip ~= b.vip then return a.vip end
+		return a.order < b.order
+	end)
+	local waitingSet = {}
+	for _, w in ipairs(model.waiting) do waitingSet[w.name] = true end
+	local ordered = {}
+	for _, m in pairs(roster) do table.insert(ordered, m) end
+	table.sort(ordered, function(a, b) return a.rIndex < b.rIndex end)
+	for _, m in ipairs(ordered) do
+		if not waitingSet[m.rName] then
+			if zone ~= m.rZone then
+				table.insert(model.away, { name = m.rName, fileName = m.rfileName, zone = m.rZone or "" })
+			else
+				table.insert(model.here, { name = m.rName, fileName = m.rfileName })
+			end
+		end
+	end
+	return model
+end
+
+function RS:UpdateList()
+	if InCombatLockdown() then
+		-- secure rows cannot change in combat; PLAYER_REGEN_ENABLED redraws
+		self.rosterDirty = true
+		return
+	end
+	self.rosterDirty = false
+	self:RenderBoard(self:BuildModel())
+end
+
+-- Options and commands --------------------------------------------------------
+
+function RS:ChatCommand(input)
+	if not input or input:trim() == "" then
+		self:ExecuteHelp()
+	else
+		LibStub("AceConfigCmd-3.0"):HandleCommand("rs", TOC_NAME, input)
+	end
+end
+
+function RS:GetOptionWhisper(info) return self.db.profile.whisper end
+function RS:GetOptionRaidmsg(info) return self.db.profile.raidmsg end
+function RS:GetOptionZone(info) return self.db.profile.zone end
+function RS:GetOptionFlashwindow(info) return self.db.profile.flashwindow end
+
+local function setToggle(self, key, value, enabledKey, disabledKey)
+	self.db.profile[key] = value
+	print(value == true and L[enabledKey] or L[disabledKey])
+end
+
+function RS:SetOptionWhisper(info, value) setToggle(self, "whisper", value, "OptionWhisperEnabled", "OptionWhisperDisabled") end
+function RS:SetOptionRaidmsg(info, value) setToggle(self, "raidmsg", value, "OptionRaidmsgEnabled", "OptionRaidmsgDisabled") end
+function RS:SetOptionZone(info, value) setToggle(self, "zone", value, "OptionZoneEnabled", "OptionZoneDisabled") end
+function RS:SetOptionFlashwindow(info, value) setToggle(self, "flashwindow", value, "OptionFlashwindowEnabled", "OptionFlashwindowDisabled") end
+
+function RS:ExecuteHelp()
+	print(L["OptionHelpPrint"])
+end
+
+function RS:ExecuteConfig()
+	Settings.OpenToCategory(self.categoryID)
+end
+
+function RS:ExecuteList()
+	if #self.list == 0 then
+		print(L["OptionListEmpty"])
+	else
+		for _, v in ipairs(self.list) do
+			print(L["OptionList"])
+			print(tostring(v))
+		end
+	end
+end
+
+function RS:ExecuteClear()
+	self.list, self.since = {}, {}
+	self:UpdateList()
+	print(L["OptionClear"])
+end
+
+function RS:ExecuteToggle()
+	if InCombatLockdown() then
+		print(L["Lockdown"])
+		return
+	end
+	if self:IsBoardShown() then
+		self.pinned = false
+		self:HideBoard()
+	else
+		self.pinned = true
+		self:UpdateList()
+		self:ShowBoard()
+	end
+end
+
+function RS:SetOptionAdd(info, input)
+	if input and input:trim() ~= "" then
+		self:Send(COMM_PREFIX_ADD_MANUAL, input, "RAID")
+	end
+end
+
+function RS:SetOptionRemove(info, input)
+	if input and input:trim() ~= "" then
+		self:Send(COMM_PREFIX_REMOVE_MANUAL, input, "RAID")
+	end
+end
+
+function RS:ValuesRemoveSel(info)
+	local playerlist = {}
+	for _, v in ipairs(self.list or {}) do
+		playerlist[v] = v
+	end
+	return playerlist
+end
+
+function RS:ExecuteAddAll()
+	self:Send(COMM_PREFIX_ADD_ALL, COMM_PREFIX_ADD_ALL, "RAID")
+end
+
+function RS:ExecuteKWList()
+	if next(self.db.profile.keywords) == nil then
+		print(L["OptionListEmpty"])
+	else
+		print(L["OptionKWList"])
+		for _, v in ipairs(self.db.profile.keywords) do
+			print(v)
+		end
+	end
+end
+
+function RS:SetKWAdd(info, input)
+	if input then
+		if hasValue(self.db.profile.keywords, input) then
+			print(L["OptionKWAddDuplicate"](input))
+		else
+			print(L["OptionKWAddAdded"](input))
+			table.insert(self.db.profile.keywords, input)
+		end
+	end
+end
+
+function RS:SetKWRemove(info, input)
+	if input then
+		local index = indexOf(self.db.profile.keywords, input)
+		if index then
+			print(L["OptionKWRemoveRemoved"](input))
+			table.remove(self.db.profile.keywords, index)
+		else
+			print(L["OptionKWRemoveNF"](input))
+		end
+	end
+end
+
+function RS:ValuesKWRemoveSel(info)
+	local kwlist = {}
+	for _, v in ipairs(self.db.profile.keywords or {}) do
+		table.insert(kwlist, v)
+	end
+	return kwlist
+end
+
+function RS:SetKWRemoveSel(info, input)
+	-- input is an index into the profile's keyword table
+	if input and self.db.profile.keywords then
+		print(L["OptionKWRemoveRemoved"](self.db.profile.keywords[input]))
+		table.remove(self.db.profile.keywords, input)
+	end
+end
+
+function RS:RefreshConfig()
+	if not self.db.profile.keywordsinit then
+		self.db.profile.keywords = { "^123$", "^sum", "^port" }
+		self.db.profile.keywordsinit = true
+	end
+end
+
+-- Fills the board with sample players for screenshots and layout checks:
+-- /script RaidSummonForever:DummyFill()
+function RS:DummyFill()
+	local classes = { "WARLOCK", "SHAMAN", "PALADIN", "MAGE", "HUNTER", "DRUID", "PRIEST", "ROGUE", "WARRIOR" }
+	local names = { "Nyx", "Zeus", "Eros", "Hera", "Artemis", "Athene", "Demeter", "Aphrodite", "Ares", "Kronos" }
+	local model = { waiting = {}, away = {}, here = {}, total = 20 }
+	for i, name in ipairs(names) do
+		table.insert(model.waiting, { name = name, fileName = classes[(i - 1) % #classes + 1], index = i, waited = i * 17, vip = i == 1 })
+	end
+	table.insert(model.away, { name = "Garrick", fileName = "PALADIN", zone = "Stranglethorn Vale" })
+	table.insert(model.away, { name = "Sefa", fileName = "DRUID", zone = "Un'Goro Crater" })
+	for _, name in ipairs({ "Ondrel", "Tilda", "Harkon", "Ivra", "Dunmore", "Pell", "Quin", "Rhosyn" }) do
+		table.insert(model.here, { name = name, fileName = "MAGE" })
+	end
+	self:RenderBoard(model)
+	self:ShowBoard()
+end

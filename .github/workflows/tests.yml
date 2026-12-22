@@ -1,0 +1,19 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  lua-stub-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Check every Lua file parses
+        run: |
+          for f in $(find RaidSummonForever -name '*.lua'); do luac5.1 -p "$f"; done
+      - name: Run tests
+        run: lua5.1 tests/run.lua

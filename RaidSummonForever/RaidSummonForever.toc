@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: RaidSummon |cffDCA77FForever|r
+## Notes: Helps Warlocks managing summoning. Based on RaidSummon by Tyche-Wild Growth (isitLoVe), modified for WoW Forever.
+## Notes-deDE: Hilft Hexenmeister beim Beschwören. Basiert auf RaidSummon von Tyche-Wild Growth (isitLoVe), für WoW Forever angepasst.
+## Notes-esES: Ayuda a los Brujos a invocar. Basado en RaidSummon de Tyche-Wild Growth (isitLoVe), adaptado para WoW Forever.
+## Version: 1.0.0
+## Author: |cff9482c9Tyche-Wild Growth|r (original), eVen-gits (Forever port)
+## SavedVariables: RaidSummonForeverDB
+## OptionalDeps: Ace3
+## X-License: GPL-3.0
+## X-Website: https://github.com/eVen-gits/RaidSummon-Forever
+
+#@no-lib-strip@
+Embeds.xml
+#@end-no-lib-strip@
+
+Locales\RaidSummonForever-enUS.lua
+Locales\RaidSummonForever-deDE.lua
+Locales\RaidSummonForever-ruRU.lua
+Locales\RaidSummonForever-frFR.lua
+Locales\RaidSummonForever-ptBR.lua
+Locales\RaidSummonForever-esES.lua
+Locales\RaidSummonForever-zhCN.lua
+
+RaidSummonForever.lua
+Board.lua
