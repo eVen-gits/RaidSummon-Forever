@@ -6,7 +6,7 @@
 ## Version: 1.0.0
 ## Author: |cff9482c9Tyche-Wild Growth|r (original), eVen-gits (Forever port)
 ## SavedVariables: RaidSummonForeverDB
-## OptionalDeps: Ace3
+## OptionalDeps: Ace3, EllesmereUI
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/eVen-gits/RaidSummon-Forever
 

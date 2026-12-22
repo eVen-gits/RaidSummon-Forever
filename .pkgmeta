@@ -2,9 +2,12 @@ package-as: RaidSummonForever
 
 enable-nolib-creation: no
 
+# the addon lives in a subfolder of the repository
+move-folders:
+  RaidSummonForever/RaidSummonForever: RaidSummonForever
+
 ignore:
   - tests
-  - pics
   - .github
   - README.md
   - CHANGES.md

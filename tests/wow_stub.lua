@@ -56,7 +56,10 @@ function M.new(opts)
 	G.GetSubZoneText = function() return S.subzone end
 	G.UnitClass = function() return S.class:sub(1, 1) .. S.class:sub(2):lower(), S.class, 9 end
 	G.UnitPower = function() return S.mana end
-	G.UnitName = function() return S.target, nil end
+	G.UnitName = function(unit)
+		if unit == "player" then return "Nyx", nil end
+		return S.target, nil
+	end
 	G.InCombatLockdown = function() return S.combat end
 	G.IsControlKeyDown = function() return S.ctrl end
 	G.FlashClientIcon = function() env.flashed = env.flashed + 1 end
@@ -65,6 +68,9 @@ function M.new(opts)
 	G.BreakUpLargeNumbers = function(n) return tostring(n) end
 	G.STANDARD_TEXT_FONT = "Fonts\\ARIALN.TTF"
 	G.OPTIONS = "Options"
+	if opts.ellesmere then
+		G.EllesmereUI = { RegisterSkin = function(name, fn) env.skinName, env.skinFn = name, fn end }
+	end
 	G.UIParent = newFrame("UIParent")
 	G.GameTooltip = newFrame("GameTooltip")
 	G.CreateFrame = function(_, name) local f = newFrame(name); if name then G[name] = f end; return f end

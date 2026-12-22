@@ -64,7 +64,7 @@ end
 
 -- Waiting rows ----------------------------------------------------------------
 
--- Left-click targets, right-click casts on the target, Ctrl+left-click removes.
+-- Left-click targets, right-click casts on the row's raid unit, Ctrl+left-click removes.
 -- The click handlers set the secure "type" attribute so a failed check cancels
 -- the cast; that is allowed because summoning is refused in combat anyway.
 function RS:RowPreClick(row, button)
@@ -85,6 +85,10 @@ local function makeWaitingRow(board, i)
 	local row = CreateFrame("Button", nil, board, "SecureActionButtonTemplate")
 	row:SetSize(210, ROW_H)
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	-- Forever fires secure actions on key-down by default, but these buttons
+	-- register up-clicks and PreClick runs on those; without this the target and
+	-- cast never fire while the announcement still goes out.
+	row:SetAttribute("useOnKeyDown", false)
 	row.hover = solid(row, "HIGHLIGHT", 1, 1, 1, 0.06)
 	row.hover:SetAllPoints()
 	row.bar = solid(row, "ARTWORK", 1, 1, 1, 1)
@@ -110,6 +114,7 @@ local function makeWaitingRow(board, i)
 	local chip = flatButton(row, "SecureActionButtonTemplate", 62, ROW_H - 4, L["BoardSummon"])
 	chip:SetPoint("RIGHT", -2, 0)
 	chip:RegisterForClicks("LeftButtonUp")
+	chip:SetAttribute("useOnKeyDown", false)
 	chip:SetScript("PreClick", function(self) RS:SummonPreClick(self) end)
 	row.chip = chip
 	return row
@@ -170,12 +175,20 @@ function RS:CreateBoard()
 	board.edge:SetDrawLayer("BACKGROUND", -1)
 
 	local title = CreateFrame("Frame", nil, board)
+	board.titleBar = title
 	title:SetPoint("TOPLEFT")
 	title:SetPoint("TOPRIGHT")
 	title:SetHeight(28)
 	title:EnableMouse(true)
 	title:RegisterForDrag("LeftButton")
-	title:SetScript("OnDragStart", function() board:StartMoving() end)
+	-- the board holds secure buttons, so moving or hiding it in combat is blocked
+	title:SetScript("OnDragStart", function()
+		if InCombatLockdown() then
+			print(L["Lockdown"])
+			return
+		end
+		board:StartMoving()
+	end)
 	title:SetScript("OnDragStop", function()
 		board:StopMovingOrSizing()
 		local point, _, relativePoint, x, y = board:GetPoint()
@@ -198,6 +211,10 @@ function RS:CreateBoard()
 	board.close.label:SetPoint("CENTER")
 	board.close.label:SetText("x")
 	board.close:SetScript("OnClick", function()
+		if InCombatLockdown() then
+			print(L["Lockdown"])
+			return
+		end
 		RS.pinned = false
 		board:Hide()
 	end)
@@ -242,7 +259,38 @@ function RS:CreateBoard()
 			RS:TickBoard()
 		end
 	end)
+	self:ApplySkin()
 	return board
+end
+
+-- EllesmereUI paints the window in the user's theme when it is installed and
+-- skinning is on; the flat look above remains otherwise. The skin object is
+-- kept because the callback can run before or after the board exists.
+function RS:ApplySkin()
+	local S, board = self.skin, self.board
+	if not S or not board then return end
+	S.Shell(board)
+	S.CloseButton(board.close)
+	S.Button(board.gear)
+	for _, fs in ipairs({ board.title, board.count, board.waitingHead, board.awayHead, board.hereHead, board.empty, board.hereList, board.footer }) do
+		S.Font(fs)
+	end
+	for _, row in ipairs(board.waitingRows) do
+		S.Button(row.chip)
+		S.Font(row.name)
+		S.Font(row.wait)
+	end
+	for _, row in ipairs(board.awayRows) do
+		S.Font(row.name)
+		S.Font(row.zone)
+	end
+end
+
+if EllesmereUI and EllesmereUI.RegisterSkin then
+	EllesmereUI.RegisterSkin("RaidSummonForever", function(S)
+		RS.skin = S
+		RS:ApplySkin()
+	end)
 end
 
 function RS:IsBoardShown()

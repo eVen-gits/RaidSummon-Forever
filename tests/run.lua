@@ -67,11 +67,12 @@ test("secret chat lines are skipped and never reach string.find", function()
 	eq(#env.comm, 0, "messages sent")
 end)
 
-test("a secret playerName2 falls back to playerName", function()
+test("a line is skipped when only the sender is secret", function()
 	local env = fresh()
 	env.secret["opaque"] = true
 	env.RS:msgParser("CHAT_MSG_SAY", "123", "Hera", "", "", "opaque")
-	eq(env.comm[1][2], "Hera", "payload")
+	env.RS:msgParser("CHAT_MSG_SAY", "123", "opaque", "", "", "Hera")
+	eq(#env.comm, 0, "messages sent")
 end)
 
 test("a malformed keyword pattern does not stop later keywords", function()
@@ -180,6 +181,10 @@ end)
 test("the Summon button needs no target but still checks mana and class", function()
 	local env = fresh({ roster = raid20(), target = nil, mana = 2450 })
 	eq(env.RS:PrepareSummon("Zeus", true), true, "no target")
+	env.state.mana = 299
+	eq(env.RS:PrepareSummon("Zeus", true), false, "299 mana")
+	eq(env.prints[#env.prints], env.L["NotEnoughMana"], "message")
+	env.state.mana = 2450
 	env.state.class = "MAGE"
 	eq(env.RS:PrepareSummon("Zeus", true), false, "mage")
 end)
@@ -207,6 +212,26 @@ test("addon messages wait out a lockdown and go out once afterwards", function()
 	RS:FlushOutbox()
 	eq(#env.comm, 2, "sent after")
 	eq(env.comm[1][1] .. env.comm[2][1], "RSADDRSRM", "order kept")
+end)
+
+-- Own changes inside a lockdown -------------------------------------------------
+
+test("an add and a removal made during lockdown show at once and sync later", function()
+	local env = fresh()
+	local RS = env.RS
+	env.state.lockdown = true
+	RS:SetOptionAdd(nil, "Zeus")
+	eq(table.concat(RS.list, ","), "Zeus", "after add")
+	eq(#env.comm, 0, "nothing sent yet")
+	RS:SetOptionRemove(nil, "Zeus")
+	eq(#RS.list, 0, "after remove")
+	local notes = 0
+	for _, p in ipairs(env.prints) do if p == env.L["LockdownHeld"] then notes = notes + 1 end end
+	eq(notes, 1, "lockdown note printed once")
+	env.state.lockdown = false
+	RS:FlushOutbox()
+	eq(#env.comm, 2, "synced after")
+	eq(env.comm[1][1], "RSADDM", "first prefix")
 end)
 
 -- Window --------------------------------------------------------------------------
@@ -252,10 +277,15 @@ test("rows and attributes do not change in combat and are redrawn after it", fun
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	env.state.combat = true
 	RS:OnCommReceived("RSADD", "Hera", "RAID", "Nyx")
-	eq(RS.board.waitingRows[2].playerName, nil, "second row in combat")
+	local second = RS.board.waitingRows[2]
+	eq(second.playerName, nil, "second row in combat")
+	eq(second:GetAttribute("unit"), nil, "unit in combat")
+	eq(second:GetAttribute("type1"), nil, "type in combat")
 	env.state.combat = false
 	RS:PLAYER_REGEN_ENABLED()
-	eq(RS.board.waitingRows[2].playerName, "Hera", "second row after combat")
+	eq(second.playerName, "Hera", "second row after combat")
+	eq(second:GetAttribute("unit"), "raid4", "unit after combat")
+	eq(second:GetAttribute("type1"), "target", "type after combat")
 end)
 
 test("a failed check cancels the right-click cast, a good one allows it", function()
@@ -291,6 +321,61 @@ test("the window hides when the list empties unless it was opened by hand", func
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	RS:OnCommReceived("RSRM", "Zeus", "RAID", "Nyx")
 	eq(RS.board:IsShown(), true, "stays open")
+end)
+
+test("secure rows and Summon buttons act on the up-click PreClick runs on", function()
+	local env = fresh()
+	for _, row in ipairs(env.RS.board.waitingRows) do
+		eq(row:GetAttribute("useOnKeyDown"), false, "row")
+		eq(row.chip:GetAttribute("useOnKeyDown"), false, "chip")
+	end
+end)
+
+test("closing and dragging the board are refused in combat", function()
+	local env = fresh()
+	local RS = env.RS
+	local moved = 0
+	RS.board.StartMoving = function() moved = moved + 1 end
+	RS:ExecuteToggle()
+	env.state.combat = true
+	RS.board.close._scripts.OnClick()
+	eq(RS.board:IsShown(), true, "still shown")
+	RS.board.titleBar._scripts.OnDragStart()
+	eq(moved, 0, "moved in combat")
+	env.state.combat = false
+	RS.board.titleBar._scripts.OnDragStart()
+	eq(moved, 1, "moved out of combat")
+	RS.board.close._scripts.OnClick()
+	eq(RS.board:IsShown(), false, "closed out of combat")
+end)
+
+test("EllesmereUI skins the window, buttons and fonts when it is installed", function()
+	local env = stub.new({ roster = raid20(), ellesmere = true })
+	eq(env.skinName, "RaidSummonForever", "registered name")
+	local calls = {}
+	local S = setmetatable({}, { __index = function(_, k) return function(obj) table.insert(calls, { k, obj }) end end })
+	-- the callback can run before the board exists ...
+	env.skinFn(S)
+	eq(#calls, 0, "nothing to skin yet")
+	stub.enable(env)
+	local board = env.RS.board
+	local function skinned(kind, obj)
+		for _, c in ipairs(calls) do if c[1] == kind and c[2] == obj then return true end end
+		return false
+	end
+	eq(skinned("Shell", board), true, "shell")
+	eq(skinned("CloseButton", board.close), true, "close")
+	eq(skinned("Button", board.waitingRows[1].chip), true, "chip")
+	eq(skinned("Font", board.title), true, "font")
+end)
+
+test("a board built after the skin callback is skinned too", function()
+	local env = stub.new({ roster = raid20(), ellesmere = true })
+	stub.enable(env)
+	local shells = 0
+	local S = setmetatable({}, { __index = function(_, k) return function() if k == "Shell" then shells = shells + 1 end end end })
+	env.skinFn(S)
+	eq(shells, 1, "shell after callback")
 end)
 
 test("wait times read as minutes and seconds", function()

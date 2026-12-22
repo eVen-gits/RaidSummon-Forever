@@ -22,6 +22,6 @@ jobs:
       # Attaches RaidSummonForever-<tag>.zip to the GitHub release for the tag.
       - uses: BigWigsMods/packager@v2
         with:
-          args: -p 0 -w 0 -a 0
+          args: -p 0 -w 0 -a 0 -n "{package-name}-{project-version}"
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

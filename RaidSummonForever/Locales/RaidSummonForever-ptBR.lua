@@ -84,7 +84,6 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9kwlist|r: Lista todas as palavras-chave de invocação ativas.
  - |cff9482c9kwadd|r: Adiciona uma palavra-chave de convocação.
  - |cff9482c9kwremove|r: Remove uma palavra-chave de convocação.
- Você pode arrastar o quadro com o botão Shift+Botão esquerdo do mouse.
 ]]
 L["OptionListEmpty"] = "|cff9482c9RaidSummon:|r A lista está vazia"
 L["OptionList"] = "|cff9482c9RaidSummon:|r Membros da raid que solicitaram uma invocação:"

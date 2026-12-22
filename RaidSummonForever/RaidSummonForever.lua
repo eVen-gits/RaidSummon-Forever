@@ -286,10 +286,11 @@ end
 
 -- Chat parsing -------------------------------------------------------------
 
--- Returns true when the line asks for a summon. Secret values are never read.
+-- Returns true when the line asks for a summon. The secret test comes first:
+-- even comparing a secret value (== "") raises an error.
 function RS:LineMatches(text, sender)
-	if type(text) ~= "string" or type(sender) ~= "string" or sender == "" then return false end
 	if issecretvalue(text) or issecretvalue(sender) then return false end
+	if type(text) ~= "string" or type(sender) ~= "string" or sender == "" then return false end
 	for _, pattern in ipairs(self.db.profile.keywords) do
 		-- a user-typed keyword can be a malformed pattern; skip it instead of
 		-- breaking every later chat line
@@ -300,8 +301,11 @@ function RS:LineMatches(text, sender)
 end
 
 function RS:msgParser(eventName, text, playerName, languageName, channelName, playerName2)
+	-- Forever makes text, playerName and playerName2 secret together, so any
+	-- one of them being secret means the whole line is unreadable.
+	if issecretvalue(text) or issecretvalue(playerName) or issecretvalue(playerName2) then return end
 	local sender = playerName2
-	if type(sender) ~= "string" or sender == "" or issecretvalue(sender) then sender = playerName end
+	if type(sender) ~= "string" or sender == "" then sender = playerName end
 	if self:LineMatches(text, sender) then
 		self:Send(COMM_PREFIX_ADD, sender, "RAID")
 	end
@@ -313,12 +317,19 @@ local function inLockdown()
 	return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
 end
 
--- During boss fights addon messages are refused. Hold them and send them once
--- the restriction ends, so a request typed before the pull is not lost.
+-- Inside instances and boss fights addon messages are refused. Hold them and
+-- send them once the restriction ends. The player's own change is applied to
+-- their list at once, because the loopback of a sent message is the only other
+-- way it would reach their own list; the delayed loopback then finds it done.
 function RS:Send(prefix, message, distribution)
 	if inLockdown() then
 		table.insert(self.outbox, { prefix, message, distribution })
 		self:ScheduleTimer("FlushOutbox", 2)
+		if not self.lockdownNoted then
+			self.lockdownNoted = true
+			print(L["LockdownHeld"])
+		end
+		self:OnCommReceived(prefix, message, distribution, (UnitName("player")))
 		return
 	end
 	self:SendCommMessage(prefix, message, distribution)
@@ -332,6 +343,7 @@ function RS:FlushOutbox()
 	end
 	local pending = self.outbox
 	self.outbox = {}
+	self.lockdownNoted = false
 	for _, m in ipairs(pending) do
 		self:SendCommMessage(m[1], m[2], m[3])
 	end
@@ -447,9 +459,9 @@ function RS:PrepareSummon(name, unitIsExplicit)
 		print(L["noRaid"])
 		return false
 	end
-	-- A cast through the Summon button names its unit, so the target does not
-	-- matter. A right-click on a row casts on the current target, which must be
-	-- the player on the row.
+	-- Both casts go to the row's raid unit. A row's right-click keeps the
+	-- original addon's rule that the current target must be the player on the row;
+	-- the Summon button skips it.
 	if not unitIsExplicit then
 		local targetname, targetrealm = UnitName("target")
 		if targetname == nil then return false end

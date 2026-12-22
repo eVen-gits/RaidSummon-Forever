@@ -93,7 +93,6 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9kwlist|r: Gibt eine Liste aller Schlüsselwörter aus.
  - |cff9482c9kwadd|r: Fügt ein Schlüsselwort zur Liste hinzu.
  - |cff9482c9kwremove|r: Entfernt ein Schlüsselwort aus der Liste.
-Um das Fenster zu verschieben Umschalttaste + linke Maustaste verwenden.
 ]]
 L["OptionListEmpty"] = "|cff9482c9RaidSummon:|r Beschörungsliste ist leer"
 L["OptionList"] = "|cff9482c9RaidSummon:|r Schlachtzugsmitglieder die eine Beschwörung angefordert haben:"
