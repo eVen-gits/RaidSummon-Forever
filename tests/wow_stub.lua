@@ -14,11 +14,12 @@ local function newFrame(name)
 		if k == "IsShown" or k == "IsVisible" then return function(self) return self._shown end end
 		if k == "SetShown" then return function(self, v) self._shown = v and true or false end end
 		if k == "SetScript" then return function(self, s, fn) self._scripts[s] = fn end end
+		if k == "SetTextColor" or k == "SetColorTexture" then return function(self, ...) self._color = { ... } end end
 		if k == "SetText" then return function(self, v) self._text = v end end
 		if k == "GetText" then return function(self) return self._text end end
 		if k == "GetStringWidth" then return function() return 40 end end
 		if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 5, -7 end end
-		if k == "CreateTexture" or k == "CreateFontString" then return function() return newFrame() end end
+		if k == "CreateTexture" or k == "CreateFontString" then return function() local r = newFrame(); r._shown = true; return r end end
 		if type(k) == "string" and k:match("^%u") then return function() end end
 		return nil
 	end })
@@ -105,7 +106,7 @@ function M.new(opts)
 			function a:RegisterComm(p) env.comm[p] = true end
 			function a:RegisterChatCommand() end
 			function a:SendCommMessage(prefix, msg, dist) table.insert(env.comm, { prefix, msg, dist }) end
-			function a:ScheduleTimer(m, secs) table.insert(env.timers, { m, secs }) end
+			function a:ScheduleTimer(m, secs, arg) table.insert(env.timers, { m, secs, arg }) end
 			env.addon = a
 			return a
 		end,
@@ -132,6 +133,12 @@ function M.new(opts)
 	load(ROOT .. "Board.lua")
 	env.RS = G.RaidSummonForever
 	env.load = load
+	-- Runs the timers scheduled so far, as the client would once their delay passed.
+	env.runTimers = function()
+		local due = env.timers
+		env.timers = {}
+		for _, t in ipairs(due) do env.RS[t[1]](env.RS, t[3]) end
+	end
 	env.L = locales["RaidSummonForever"]
 	return env
 end

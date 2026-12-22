@@ -190,6 +190,9 @@ function RS:CreateBoard()
 		board:StartMoving()
 	end)
 	title:SetScript("OnDragStop", function()
+		-- StopMovingOrSizing is protected too, and this runs on release even
+		-- when the drag was refused at its start
+		if InCombatLockdown() then return end
 		board:StopMovingOrSizing()
 		local point, _, relativePoint, x, y = board:GetPoint()
 		RS.db.profile.pos = { point = point, relativePoint = relativePoint, x = x, y = y }
@@ -271,6 +274,8 @@ function RS:ApplySkin()
 	if not S or not board then return end
 	S.Shell(board)
 	S.CloseButton(board.close)
+	-- the skin draws its own X; ours would overlap it
+	board.close.label:Hide()
 	S.Button(board.gear)
 	for _, fs in ipairs({ board.title, board.count, board.waitingHead, board.awayHead, board.hereHead, board.empty, board.hereList, board.footer }) do
 		S.Font(fs)
@@ -284,6 +289,26 @@ function RS:ApplySkin()
 		S.Font(row.name)
 		S.Font(row.zone)
 	end
+	-- after the fonts: the accent follows the user's live colour
+	self:ApplyAccent(S.GetAccentColor())
+	if not self.skinWatching then
+		self.skinWatching = true
+		S.OnLooksChanged(function() RS:ApplyAccent(S.GetAccentColor()) end)
+	end
+end
+
+function RS:ApplyAccent(r, g, b)
+	local board = self.board
+	if not r or not board then return end
+	local function text(fs) fs:SetTextColor(r, g, b) end
+	board.accent:SetColorTexture(r, g, b, 1)
+	for _, fs in ipairs({ board.waitingHead, board.awayHead, board.hereHead, board.gear.label }) do text(fs) end
+	for _, row in ipairs(board.waitingRows) do
+		row.chip.bg:SetColorTexture(r, g, b, 0.18)
+		row.chip.hl:SetColorTexture(r, g, b, 0.25)
+		text(row.chip.label)
+	end
+	for _, row in ipairs(board.awayRows) do text(row.plus) end
 end
 
 if EllesmereUI and EllesmereUI.RegisterSkin then

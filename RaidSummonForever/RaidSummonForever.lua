@@ -247,6 +247,7 @@ function RS:OnInitialize()
 	self.list = {}       -- names waiting for a summon, in request order
 	self.since = {}      -- name -> GetTime() of the request
 	self.outbox = {}     -- addon messages held back by the chat lockdown
+	self.flushed = {}    -- sent after a hold; their loopback is already applied
 	self.rosterDirty = false
 
 	if not self.db.profile.keywordsinit then
@@ -319,8 +320,9 @@ end
 
 -- Inside instances and boss fights addon messages are refused. Hold them and
 -- send them once the restriction ends. The player's own change is applied to
--- their list at once, because the loopback of a sent message is the only other
--- way it would reach their own list; the delayed loopback then finds it done.
+-- their list right away, after the current click has finished (a click handler
+-- must not redraw the rows its secure action still reads); the loopback of the
+-- later send is then ignored so the change is not applied twice.
 function RS:Send(prefix, message, distribution)
 	if inLockdown() then
 		table.insert(self.outbox, { prefix, message, distribution })
@@ -329,10 +331,26 @@ function RS:Send(prefix, message, distribution)
 			self.lockdownNoted = true
 			print(L["LockdownHeld"])
 		end
-		self:OnCommReceived(prefix, message, distribution, (UnitName("player")))
+		self:ScheduleTimer("ApplyHeld", 0.01, { prefix, message, distribution })
 		return
 	end
 	self:SendCommMessage(prefix, message, distribution)
+end
+
+function RS:ApplyHeld(m)
+	self:OnCommReceived(m[1], m[2], m[3], (UnitName("player")))
+end
+
+-- True when this message is the loopback of one flushed from the outbox.
+local function isOwnLoopback(self, prefix, message, sender)
+	if type(sender) ~= "string" or sender:match("^[^-]+") ~= (UnitName("player")) then return false end
+	for i, m in ipairs(self.flushed) do
+		if m[1] == prefix and m[2] == message then
+			table.remove(self.flushed, i)
+			return true
+		end
+	end
+	return false
 end
 
 function RS:FlushOutbox()
@@ -345,6 +363,7 @@ function RS:FlushOutbox()
 	self.outbox = {}
 	self.lockdownNoted = false
 	for _, m in ipairs(pending) do
+		table.insert(self.flushed, m)
 		self:SendCommMessage(m[1], m[2], m[3])
 	end
 end
@@ -390,6 +409,7 @@ function RS:RemoveFromList(name)
 end
 
 function RS:GroupEvent()
+	self.flushed = {}
 	self.list, self.since = {}, {}
 	self:UpdateList()
 end
@@ -414,6 +434,7 @@ end
 -- Sync ------------------------------------------------------------------------
 
 function RS:OnCommReceived(prefix, message, distribution, sender)
+	if isOwnLoopback(self, prefix, message, sender) then return end
 	if prefix == COMM_PREFIX_ADD or prefix == COMM_PREFIX_ADD_MANUAL then
 		local roster = self:getRaidMembers()
 		if inRoster(roster, message) and self:AddToList(message) then

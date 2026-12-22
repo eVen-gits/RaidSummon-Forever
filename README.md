@@ -43,6 +43,8 @@ Open them from the window's Options button, `/rs config`, or Game Menu > Options
 
 - Inside dungeons, raids and boss fights the game hides chat text from addons.
   Keywords are not heard there; add players with the raid frame menu or `/rs add`.
+- Inside dungeons and raids, your own adds and removals show at once but reach other warlocks only after you leave.
+- With EllesmereUI installed, the window uses its theme.
 - The window list changes only out of combat. It is redrawn when combat ends.
 - Meeting stones do not summon on Forever, so the Summoning Stone option is gone.
 

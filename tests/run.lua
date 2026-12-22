@@ -216,14 +216,16 @@ end)
 
 -- Own changes inside a lockdown -------------------------------------------------
 
-test("an add and a removal made during lockdown show at once and sync later", function()
+test("an add and a removal made during lockdown show soon and sync later", function()
 	local env = fresh()
 	local RS = env.RS
 	env.state.lockdown = true
 	RS:SetOptionAdd(nil, "Zeus")
+	env.runTimers()
 	eq(table.concat(RS.list, ","), "Zeus", "after add")
 	eq(#env.comm, 0, "nothing sent yet")
 	RS:SetOptionRemove(nil, "Zeus")
+	env.runTimers()
 	eq(#RS.list, 0, "after remove")
 	local notes = 0
 	for _, p in ipairs(env.prints) do if p == env.L["LockdownHeld"] then notes = notes + 1 end end
@@ -232,6 +234,46 @@ test("an add and a removal made during lockdown show at once and sync later", fu
 	RS:FlushOutbox()
 	eq(#env.comm, 2, "synced after")
 	eq(env.comm[1][1], "RSADDM", "first prefix")
+end)
+
+test("flushed messages come back as loopback without changing the list or printing", function()
+	local env = fresh()
+	local RS = env.RS
+	env.state.lockdown = true
+	RS:SetOptionAdd(nil, "Zeus")
+	RS:Send("RSADDALL", "RSADDALL", "RAID")
+	RS:Send("RSRM", "Zeus", "RAID")
+	env.runTimers()
+	local listAfter, printsAfter, flashAfter = table.concat(RS.list, ","), #env.prints, env.flashed
+	eq(listAfter, "Ares", "Zeus summoned away, Ares added by AddAll")
+	env.state.lockdown = false
+	RS:FlushOutbox()
+	for _, m in ipairs(env.comm) do RS:OnCommReceived(m[1], m[2], m[3], "Nyx") end
+	eq(table.concat(RS.list, ","), listAfter, "list")
+	eq(#env.prints, printsAfter, "prints")
+	eq(env.flashed, flashAfter, "flashes")
+	-- a later add by the same player is not swallowed
+	RS:OnCommReceived("RSADDM", "Hera", "RAID", "Nyx")
+	eq(RS.list[#RS.list], "Hera", "later add")
+end)
+
+test("a summon click in lockdown keeps the clicked row's unit until the click is done", function()
+	local env = fresh({ roster = raid20(), target = "Zeus" })
+	local RS = env.RS
+	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+	RS:OnCommReceived("RSADD", "Hera", "RAID", "Nyx")
+	local row, chip = RS.board.waitingRows[1], RS.board.waitingRows[1].chip
+	eq(row:GetAttribute("unit"), "raid2", "Zeus first")
+	env.state.lockdown = true
+	RS:RowPreClick(row, "RightButton")
+	eq(row:GetAttribute("unit"), "raid2", "row unit after right-click PreClick")
+	RS:SummonPreClick(chip)
+	eq(chip:GetAttribute("unit"), "raid2", "chip unit after Summon PreClick")
+	env.state.ctrl = true
+	RS:RowPreClick(row, "LeftButton")
+	eq(row:GetAttribute("unit"), "raid2", "row unit after ctrl-click")
+	env.runTimers()
+	eq(row:GetAttribute("unit"), "raid4", "next player once the click is over")
 end)
 
 -- Window --------------------------------------------------------------------------
@@ -342,9 +384,15 @@ test("closing and dragging the board are refused in combat", function()
 	eq(RS.board:IsShown(), true, "still shown")
 	RS.board.titleBar._scripts.OnDragStart()
 	eq(moved, 0, "moved in combat")
+	local stopped = 0
+	RS.board.StopMovingOrSizing = function() stopped = stopped + 1 end
+	RS.board.titleBar._scripts.OnDragStop()
+	eq(stopped, 0, "stopped in combat")
 	env.state.combat = false
 	RS.board.titleBar._scripts.OnDragStart()
 	eq(moved, 1, "moved out of combat")
+	RS.board.titleBar._scripts.OnDragStop()
+	eq(stopped, 1, "stopped out of combat")
 	RS.board.close._scripts.OnClick()
 	eq(RS.board:IsShown(), false, "closed out of combat")
 end)
@@ -367,6 +415,28 @@ test("EllesmereUI skins the window, buttons and fonts when it is installed", fun
 	eq(skinned("CloseButton", board.close), true, "close")
 	eq(skinned("Button", board.waitingRows[1].chip), true, "chip")
 	eq(skinned("Font", board.title), true, "font")
+end)
+
+test("the skin hides our close glyph and paints accents in the user's colour", function()
+	local env = stub.new({ roster = raid20(), ellesmere = true })
+	stub.enable(env)
+	local watchers = {}
+	local color = { 0.1, 0.2, 0.3 }
+	local S = setmetatable({
+		GetAccentColor = function() return unpack(color) end,
+		OnLooksChanged = function(fn) table.insert(watchers, fn) end,
+	}, { __index = function() return function() end end })
+	local board = env.RS.board
+	eq(board.close.label:IsShown(), true, "own X shown without the skin")
+	env.skinFn(S)
+	eq(board.close.label:IsShown(), false, "own X hidden")
+	eq(board.accent._color[1], 0.1, "underline red")
+	eq(board.waitingHead._color[3], 0.3, "heading blue")
+	eq(board.waitingRows[1].chip.label._color[2], 0.2, "chip label green")
+	color = { 0.9, 0.8, 0.7 }
+	watchers[1]()
+	eq(board.accent._color[1], 0.9, "underline after live change")
+	eq(#watchers, 1, "one watcher")
 end)
 
 test("a board built after the skin callback is skinned too", function()

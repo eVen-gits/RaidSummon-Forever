@@ -24,5 +24,6 @@ Port to WoW Forever 1.60.1 (interface 16001).
   replacing the 10-second timer.
 - Removed the Summoning Stone option; meeting stones do not summon on Forever.
 - Fixed names being skipped when several players left the raid together.
+- Skins the window with EllesmereUI when it is installed.
 - Updated the bundled Ace3 libraries.
 - Added Lua tests that run without the game client.
