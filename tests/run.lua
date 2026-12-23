@@ -512,6 +512,24 @@ test("legacy window moves on shift-drag only, out of combat, and saves its own p
 	eq(RS.db.profile.pos, nil, "board position untouched")
 end)
 
+test("a profile change redraws with the new profile's window style", function()
+	local env = fresh()
+	local RS = env.RS
+	RS:ExecuteToggle()
+	eq(RS.board:IsShown(), true, "board open")
+	RS.db.profile.skin = "legacy"
+	RS:RefreshConfig()
+	eq(RS.legacy:IsShown(), true, "legacy open")
+	eq(RS.board:IsShown(), false, "board hidden")
+end)
+
+test("legacy hover highlight adds to the background and names keep the template font", function()
+	local env = fresh()
+	local row = env.RS.legacy.rows[1]
+	eq(row.hl._blend, "ADD", "blend mode")
+	eq(row.name._font, nil, "font not replaced")
+end)
+
 test("DummyFill fills the active window only", function()
 	local env = fresh()
 	local RS = env.RS

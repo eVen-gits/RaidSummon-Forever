@@ -94,7 +94,7 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9kwlist|r: Lists all active summoning keywords.
  - |cff9482c9kwadd|r: Adds a summoning keyword.
  - |cff9482c9kwremove|r: Removes a summoning keyword.
-You can drag the window by its title bar.
+You can drag the raid board by its title bar, and the legacy window with Shift held.
 ]]
 L["OptionSkinName"] = "Window style"
 L["OptionSkinDesc"] = "Legacy: RaidSummon 5.4.0's plain list of waiting players. Raid board: waiting players, other zones and the rest of the raid."

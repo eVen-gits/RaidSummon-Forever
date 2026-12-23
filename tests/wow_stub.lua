@@ -15,6 +15,8 @@ local function newFrame(name)
 		if k == "SetShown" then return function(self, v) self._shown = v and true or false end end
 		if k == "SetScript" then return function(self, s, fn) self._scripts[s] = fn end end
 		if k == "SetTextColor" or k == "SetColorTexture" then return function(self, ...) self._color = { ... } end end
+		if k == "SetBlendMode" then return function(self, m) self._blend = m end end
+		if k == "SetFont" then return function(self, f) self._font = f end end
 		if k == "SetText" then return function(self, v) self._text = v end end
 		if k == "GetText" then return function(self) return self._text end end
 		if k == "GetStringWidth" then return function() return 40 end end

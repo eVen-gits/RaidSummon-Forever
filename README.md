@@ -31,7 +31,7 @@ The raid board shows:
 - **Here**: everyone else in the raid.
 
 Summoning announces the player and zone by whisper and in raid chat (configurable)
-and removes the player from the list for everybody. Drag the window by its title bar.
+and removes the player from the list for everybody. Drag the raid board by its title bar, or the legacy window with Shift held.
 Commands: `/rs` or `/raidsummon` (`config`, `toggle`, `list`, `clear`, `add`, `addall`,
 `remove`, `skin`, `kwlist`, `kwadd`, `kwremove`). The raid frame menu has Add and Remove entries.
 
@@ -54,14 +54,14 @@ translated.
 
 ## Settings
 
-Open them from the window's Options button, `/rs config`, or Game Menu > Options > AddOns.
+Open them from the raid board's Options button, `/rs config`, or Game Menu > Options > AddOns.
 
 ## Limits on Forever
 
 - Inside dungeons, raids and boss fights the game hides chat text from addons.
   Keywords are not heard there; add players with the raid frame menu or `/rs add`.
 - Inside dungeons and raids, your own adds and removals show at once but reach other warlocks only after you leave.
-- With EllesmereUI installed, the window uses its theme.
+- With EllesmereUI installed, the raid board uses its theme.
 - The window list changes only out of combat. It is redrawn when combat ends.
 - Meeting stones do not summon on Forever, so the Summoning Stone option is gone.
 

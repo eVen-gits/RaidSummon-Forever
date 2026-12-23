@@ -816,6 +816,13 @@ function RS:SetKWRemoveSel(info, input)
 end
 
 function RS:RefreshConfig()
+	-- the window style is saved per profile; redraw so the new profile's style
+	-- shows. In combat UpdateList waits for the end of combat.
+	if self.board and self.legacy then
+		local wasShown = self.board:IsShown() or self.legacy:IsShown()
+		self:UpdateList()
+		if wasShown and not InCombatLockdown() then self:ShowWindow() end
+	end
 	if not self.db.profile.keywordsinit then
 		self.db.profile.keywords = { "^123$", "^sum", "^port" }
 		self.db.profile.keywordsinit = true
