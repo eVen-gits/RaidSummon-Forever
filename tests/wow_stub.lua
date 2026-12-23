@@ -42,7 +42,7 @@ function M.new(opts)
 		sent = {}, comm = {}, prints = {}, events = {}, timers = {}, flashed = 0,
 		state = {
 			roster = opts.roster or {}, zone = opts.zone or "Wyrmbog", subzone = opts.subzone or "",
-			class = opts.class or "WARLOCK", mana = opts.mana or 2450, target = opts.target,
+			class = opts.class or "WARLOCK", mana = opts.mana or 2450, target = opts.target, targetSurname = opts.targetSurname,
 			combat = false, lockdown = false, time = 100, inRaid = true, ctrl = false, shift = false,
 		},
 		secret = {},
@@ -73,7 +73,16 @@ function M.new(opts)
 	G.UnitPower = function() return S.mana end
 	G.UnitName = function(unit)
 		if unit == "player" then return "Nyx", nil end
-		return S.target, nil
+		return S.target, S.targetSurname
+	end
+	-- Identity by roster slot, the way the game answers: a target "Elroy" with
+	-- surname "Jenkins" is the raid unit whose roster name is "Elroy Jenkins".
+	G.UnitIsUnit = function(a, b)
+		if a ~= "target" or S.target == nil then return false end
+		local m = S.roster[tonumber(b:match("^raid(%d+)$"))]
+		if not m then return false end
+		local full = S.target .. (S.targetSurname and (" " .. S.targetSurname) or "")
+		return m.name == full or m.name == S.target
 	end
 	G.InCombatLockdown = function() return S.combat end
 	G.IsControlKeyDown = function() return S.ctrl end

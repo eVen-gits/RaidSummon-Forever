@@ -139,7 +139,7 @@ end)
 test("summoning announces by whisper and raid with zone and subzone through C_ChatInfo", function()
 	local env = fresh({ roster = raid20(), zone = "Orgrimmar", subzone = "Valley of Wisdom", target = "Zeus" })
 	env.RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
-	eq(env.RS:PrepareSummon("Zeus"), true, "allowed")
+	eq(env.RS:PrepareSummon("Zeus", false, "raid2"), true, "allowed")
 	eq(#env.sent, 2, "messages")
 	eq(env.sent[1].chatType, "WHISPER", "whisper type")
 	eq(env.sent[1].target, "Zeus", "whisper target")
@@ -152,34 +152,34 @@ end)
 
 test("announcements without a subzone, or with zone mentions off", function()
 	local env = fresh({ roster = raid20(), zone = "Orgrimmar", target = "Zeus" })
-	env.RS:PrepareSummon("Zeus")
+	env.RS:PrepareSummon("Zeus", false, "raid2")
 	eq(env.sent[1].msg, "RaidSummon: Summoning you to Orgrimmar", "whisper")
 	eq(env.sent[2].msg, "RaidSummon: Summoning Zeus to Orgrimmar", "raid")
 	env.sent = {}
 	env.RS.db.profile.zone = false
-	env.RS:PrepareSummon("Zeus")
+	env.RS:PrepareSummon("Zeus", false, "raid2")
 	eq(env.sent[1].msg, "RaidSummon: Summoning you", "whisper without zone")
 	eq(env.sent[2].msg, "RaidSummon: Summoning Zeus", "raid without zone")
 	env.sent = {}
 	env.RS.db.profile.whisper = false
 	env.RS.db.profile.raidmsg = false
-	env.RS:PrepareSummon("Zeus")
+	env.RS:PrepareSummon("Zeus", false, "raid2")
 	eq(#env.sent, 0, "everything off")
 end)
 
 test("a target that is not the clicked name aborts the summon", function()
 	local env = fresh({ roster = raid20(), target = "Hera" })
-	eq(env.RS:PrepareSummon("Zeus"), false, "allowed")
+	eq(env.RS:PrepareSummon("Zeus", false, "raid2"), false, "allowed")
 	eq(#env.sent, 0, "messages")
 	eq(env.prints[#env.prints], env.L["TargetMissmatch"]("Hera", "Zeus"), "message")
 end)
 
 test("under 300 mana aborts, 300 casts", function()
 	local env = fresh({ roster = raid20(), target = "Zeus", mana = 299 })
-	eq(env.RS:PrepareSummon("Zeus"), false, "299 mana")
+	eq(env.RS:PrepareSummon("Zeus", false, "raid2"), false, "299 mana")
 	eq(env.prints[#env.prints], env.L["NotEnoughMana"], "message")
 	env.state.mana = 300
-	eq(env.RS:PrepareSummon("Zeus"), true, "300 mana")
+	eq(env.RS:PrepareSummon("Zeus", false, "raid2"), true, "300 mana")
 end)
 
 test("the Summon button needs no target but still checks mana and class", function()
@@ -196,7 +196,7 @@ end)
 test("summoning in combat is refused", function()
 	local env = fresh({ roster = raid20(), target = "Zeus" })
 	env.state.combat = true
-	eq(env.RS:PrepareSummon("Zeus"), false, "allowed")
+	eq(env.RS:PrepareSummon("Zeus", false, "raid2"), false, "allowed")
 	eq(env.prints[#env.prints], env.L["Lockdown"], "message")
 end)
 
@@ -404,6 +404,21 @@ test("a failed check cancels the right-click cast, a good one allows it", functi
 	env.state.target = "Zeus"
 	RS:RowPreClick(row, "RightButton")
 	eq(row:GetAttribute("type2"), "spell", "allowed")
+end)
+
+test("right-click casts on a target whose surname the game returns in the realm slot", function()
+	-- WoW Forever: UnitName("target") is "Elroy", "Jenkins"; the roster name is "Elroy Jenkins".
+	local roster = raid20()
+	roster[2].name = "Elroy Jenkins"
+	local env = fresh({ roster = roster, target = "Elroy", targetSurname = "Jenkins" })
+	local RS = env.RS
+	RS:OnCommReceived("RSADD", "Elroy Jenkins", "RAID", "Nyx")
+	local row = RS.board.waitingRows[1]
+	RS:RowPreClick(row, "RightButton")
+	eq(row:GetAttribute("type2"), "spell", "allowed")
+	env.state.target, env.state.targetSurname = "Hera", nil
+	RS:RowPreClick(row, "RightButton")
+	eq(row:GetAttribute("type2"), "", "other target still cancelled")
 end)
 
 test("ctrl-left-click on a row asks everyone to remove the player", function()

@@ -484,7 +484,7 @@ end
 
 -- Checks run before the Ritual of Summoning is cast. Returns true when the
 -- cast should go ahead; announces and syncs the removal when it does.
-function RS:PrepareSummon(name, unitIsExplicit)
+function RS:PrepareSummon(name, unitIsExplicit, unit)
 	if InCombatLockdown() then
 		print(L["Lockdown"])
 		return false
@@ -499,12 +499,12 @@ function RS:PrepareSummon(name, unitIsExplicit)
 	-- original addon's rule that the current target must be the player on the row;
 	-- the Summon button skips it.
 	if not unitIsExplicit then
-		local targetname, targetrealm = UnitName("target")
+		local targetname = UnitName("target")
 		if targetname == nil then return false end
-		if targetrealm ~= nil and targetrealm ~= "" then
-			targetname = targetname .. "-" .. targetrealm
-		end
-		if targetname ~= name then
+		-- Compare units, not names: Forever returns a surname where retail
+		-- returns a realm, so no UnitName form equals the roster name.
+		local same = UnitIsUnit("target", unit)
+		if issecretvalue(same) or not same then
 			print(L["TargetMissmatch"](targetname, name))
 			return false
 		end
