@@ -23,7 +23,9 @@ Their names are added to the raid board and synced to every Warlock using the ad
 
 The raid board shows:
 
-- **Waiting**: who asked, how long ago, and a Summon button. Warlocks are listed first.
+- **Waiting**: who asked, how long ago, and a Summon button. Tanks are listed first,
+  then warlocks, then healers, then everyone else, in the order they asked. Tanks and
+  healers are the roles set in the raid; with no roles set, warlocks come first.
   Left-click a row to target the player, right-click to cast Ritual of Summoning on
   the current target, Ctrl+left-click to remove the player from every user's list.
   The Summon button casts on that player directly.
@@ -41,7 +43,7 @@ Two window styles are built at load; only the chosen one is drawn.
 
 - **Raid board** (default): the window described above.
 - **Legacy**: RaidSummon 5.4.0's plain black list of up to ten waiting players,
-  warlocks first, in class colours. Left-click targets, right-click casts Ritual of
+  in the same order as the raid board, in class colours. Left-click targets, right-click casts Ritual of
   Summoning on the current target when it is the player on the row, Ctrl+left-click
   removes the player. Hold Shift and drag to move it. It keeps its own position and
   is never skinned by EllesmereUI.

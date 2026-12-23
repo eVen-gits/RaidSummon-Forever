@@ -4,6 +4,14 @@ RaidSummon Forever is a modified version of RaidSummon 5.4.0 by Tyche-Wild Growt
 (isitLoVe), licensed under the GNU General Public License v3.0. These notes are
 the dated statement of changes the licence asks for (section 5a).
 
+## 1.2.0 (2026-12-23)
+
+- The waiting list puts tanks first, then warlocks, then healers, then everyone
+  else, each group in the order they asked. Tanks and healers come from the
+  roles set in the raid (`UnitGroupRolesAssigned`); a warlock set as tank goes
+  with the tanks. With no roles set, warlocks come first as before.
+- Both window styles show the new order, and a role change redraws the list.
+
 ## 1.1.0 (2026-12-23)
 
 - Added a legacy window style, rebuilt from RaidSummon 5.4.0: a plain black list

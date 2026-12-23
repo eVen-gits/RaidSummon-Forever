@@ -27,7 +27,14 @@ local function newFrame(name)
 	end })
 end
 
--- Builds a fresh environment. opts: roster (list of {name, class, zone}), zone, subzone,
+local function tocField(field)
+	local f = assert(io.open(ROOT .. "RaidSummonForever.toc", "rb"))
+	local toc = f:read("*a")
+	f:close()
+	return toc:match("## " .. field .. ": ([^\r\n]+)")
+end
+
+-- Builds a fresh environment. opts: roster (list of {name, class, zone, role}), zone, subzone,
 -- player class, mana, target, combat, secret (set of secret strings)
 function M.new(opts)
 	opts = opts or {}
@@ -55,6 +62,11 @@ function M.new(opts)
 		if not m then return nil end
 		return m.name, 0, 1, 60, m.class:sub(1, 1) .. m.class:sub(2):lower(), m.class, m.zone
 	end
+	-- Forever answers "NONE" for a member without a role, never nil
+	G.UnitGroupRolesAssigned = function(unit)
+		local m = S.roster[tonumber(unit:match("^raid(%d+)$"))]
+		return m and m.role or "NONE"
+	end
 	G.GetZoneText = function() return S.zone end
 	G.GetSubZoneText = function() return S.subzone end
 	G.UnitClass = function() return S.class:sub(1, 1) .. S.class:sub(2):lower(), S.class, 9 end
@@ -81,7 +93,7 @@ function M.new(opts)
 	G.issecretvalue = function(v) return env.secret[v] == true end
 	G.Menu = { ModifyMenu = function(name, fn) env.events["menu:" .. name] = fn end }
 	G.Settings = { OpenToCategory = function(id) env.openedCategory = id end }
-	G.C_AddOns = { GetAddOnMetadata = function(_, f) return f == "Version" and "1.1.0" or "Author" end }
+	G.C_AddOns = { GetAddOnMetadata = function(_, f) return tocField(f) end }
 	G.C_ChatInfo = {
 		SendChatMessage = function(msg, chatType, lang, target)
 			table.insert(env.sent, { msg = msg, chatType = chatType, target = target })
