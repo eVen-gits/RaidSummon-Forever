@@ -71,8 +71,8 @@ function RS:RowPreClick(row, button)
 	if button == "LeftButton" and IsControlKeyDown() then
 		self:RequestRemoval(row.playerName)
 	elseif button == "RightButton" then
-		if InCombatLockdown() then return self:PrepareSummon(row.playerName) end
-		row:SetAttribute("type2", self:PrepareSummon(row.playerName) and "spell" or "")
+		if InCombatLockdown() then return self:PrepareSummon(row.playerName, false, row:GetAttribute("unit")) end
+		row:SetAttribute("type2", self:PrepareSummon(row.playerName, false, row:GetAttribute("unit")) and "spell" or "")
 	end
 end
 

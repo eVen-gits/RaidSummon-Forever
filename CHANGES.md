@@ -4,6 +4,14 @@ RaidSummon Forever is a modified version of RaidSummon 5.4.0 by Tyche-Wild Growt
 (isitLoVe), licensed under the GNU General Public License v3.0. These notes are
 the dated statement of changes the licence asks for (section 5a).
 
+## 1.2.1 (2026-12-23)
+
+- Fixed right-click summoning aborting with "Summoning aborted. Your target ...
+  does not match" for players with a surname. Forever returns the surname where
+  retail returns a realm, so the target's name never equalled the waiting-list
+  name. The row now checks that the target is the row's raid unit
+  (`UnitIsUnit`) instead of comparing names.
+
 ## 1.2.0 (2026-12-23)
 
 - The waiting list puts tanks first, then warlocks, then healers, then everyone
