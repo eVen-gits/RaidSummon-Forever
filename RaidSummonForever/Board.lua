@@ -8,6 +8,8 @@ local ROW_H = 22
 local MAX_WAITING = 12
 local MAX_AWAY = 8
 local HERE_LINES = 4
+-- the click tip's two 11 px lines and the gap above them
+local CLICK_TIP_H = 32
 local SOUL_SHARD_ITEM = 6265
 -- Ritual of Summoning, cast by ID so it works in every game language
 local RITUAL_OF_SUMMONING = "698"
@@ -49,22 +51,10 @@ local function text(parent, size, r, g, b, justify)
 	return fs
 end
 
-local function flatButton(parent, template, width, height, label)
-	local b = CreateFrame("Button", nil, parent, template)
-	b:SetSize(width, height)
-	b.bg = solid(b, "BACKGROUND", ACCENT[1], ACCENT[2], ACCENT[3], 0.18)
-	b.bg:SetAllPoints()
-	b.hl = solid(b, "HIGHLIGHT", ACCENT[1], ACCENT[2], ACCENT[3], 0.25)
-	b.hl:SetAllPoints()
-	b.label = text(b, 11, ACCENT[1], ACCENT[2], ACCENT[3], "CENTER")
-	b.label:SetPoint("CENTER")
-	b.label:SetText(label)
-	return b
-end
-
 -- Waiting rows ----------------------------------------------------------------
 
--- Left-click targets, right-click casts on the row's raid unit, Ctrl+left-click removes.
+-- Legacy rows: left-click targets, right-click casts on the row's raid unit,
+-- Ctrl+left-click removes.
 -- The click handlers set the secure "type" attribute so a failed check cancels
 -- the cast; that is allowed because summoning is refused in combat anyway.
 function RS:RowPreClick(row, button)
@@ -76,9 +66,19 @@ function RS:RowPreClick(row, button)
 	end
 end
 
-function RS:SummonPreClick(chip)
-	if InCombatLockdown() then return self:PrepareSummon(chip.playerName, true) end
-	chip:SetAttribute("type1", self:PrepareSummon(chip.playerName, true) and "spell" or "")
+-- Raid board rows: left-click casts on the row's raid unit without the legacy
+-- target check, right-click targets, Alt or Ctrl+left-click removes. The
+-- unmodified "type1" attribute does not fire on a modified click, so a removal
+-- never casts.
+function RS:BoardRowPreClick(row, button)
+	if button ~= "LeftButton" then return end
+	if IsAltKeyDown() or IsControlKeyDown() then
+		self:RequestRemoval(row.playerName)
+	elseif InCombatLockdown() then
+		self:PrepareSummon(row.playerName, true)
+	else
+		row:SetAttribute("type1", self:PrepareSummon(row.playerName, true) and "spell" or "")
+	end
 end
 
 local function makeWaitingRow(board, i)
@@ -101,7 +101,7 @@ local function makeWaitingRow(board, i)
 	row.wait = text(row, 11, DIM[1], DIM[2], DIM[3], "RIGHT")
 	row.wait:SetPoint("LEFT", 94, 0)
 	row.wait:SetWidth(38)
-	row:SetScript("PreClick", function(self, button) RS:RowPreClick(self, button) end)
+	row:SetScript("PreClick", function(self, button) RS:BoardRowPreClick(self, button) end)
 	row:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(self.playerName or "")
@@ -110,13 +110,6 @@ local function makeWaitingRow(board, i)
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-	local chip = flatButton(row, "SecureActionButtonTemplate", 62, ROW_H - 4, L["BoardSummon"])
-	chip:SetPoint("RIGHT", -2, 0)
-	chip:RegisterForClicks("LeftButtonUp")
-	chip:SetAttribute("useOnKeyDown", false)
-	chip:SetScript("PreClick", function(self) RS:SummonPreClick(self) end)
-	row.chip = chip
 	return row
 end
 
@@ -239,6 +232,8 @@ function RS:CreateBoard()
 	board.hereHead = text(board, 11, ACCENT[1], ACCENT[2], ACCENT[3])
 	board.empty = text(board, 12, DIM[1], DIM[2], DIM[3])
 	board.empty:SetText(L["BoardEmpty"])
+	board.clickTip = text(board, 11, DIM[1], DIM[2], DIM[3])
+	board.clickTip:SetText(L["BoardClickTip"])
 	board.hereList = text(board, 11, 0.8, 0.8, 0.8)
 	board.hereList:SetWidth(200)
 	board.hereList:SetJustifyV("TOP")
@@ -277,11 +272,10 @@ function RS:ApplySkin()
 	-- the skin draws its own X; ours would overlap it
 	board.close.label:Hide()
 	S.Button(board.gear)
-	for _, fs in ipairs({ board.title, board.count, board.waitingHead, board.awayHead, board.hereHead, board.empty, board.hereList, board.footer }) do
+	for _, fs in ipairs({ board.title, board.count, board.waitingHead, board.awayHead, board.hereHead, board.empty, board.clickTip, board.hereList, board.footer }) do
 		S.Font(fs)
 	end
 	for _, row in ipairs(board.waitingRows) do
-		S.Button(row.chip)
 		S.Font(row.name)
 		S.Font(row.wait)
 	end
@@ -303,11 +297,6 @@ function RS:ApplyAccent(r, g, b)
 	local function text(fs) fs:SetTextColor(r, g, b) end
 	board.accent:SetColorTexture(r, g, b, 1)
 	for _, fs in ipairs({ board.waitingHead, board.awayHead, board.hereHead, board.gear.label }) do text(fs) end
-	for _, row in ipairs(board.waitingRows) do
-		row.chip.bg:SetColorTexture(r, g, b, 0.18)
-		row.chip.hl:SetColorTexture(r, g, b, 0.25)
-		text(row.chip.label)
-	end
 	for _, row in ipairs(board.awayRows) do text(row.plus) end
 end
 
@@ -345,23 +334,19 @@ function RS:RenderBoard(model)
 		if w and i <= shownWaiting then
 			local r, g, b = classColor(w.fileName)
 			row.playerName = w.name
-			row.chip.playerName = w.name
 			row.name:SetText(w.name)
 			row.name:SetTextColor(r, g, b)
 			row.bar:SetColorTexture(r, g, b, 1)
 			row.wait:SetText(RS.FormatWait(w.waited or 0))
-			row:SetAttribute("type1", "target")
+			row:SetAttribute("type1", "spell")
 			row:SetAttribute("unit", "raid" .. w.index)
-			row:SetAttribute("type2", "spell")
+			row:SetAttribute("type2", "target")
 			row:SetAttribute("spell", RITUAL_OF_SUMMONING)
-			row.chip:SetAttribute("type1", "spell")
-			row.chip:SetAttribute("unit", "raid" .. w.index)
-			row.chip:SetAttribute("spell", RITUAL_OF_SUMMONING)
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", board, "TOPLEFT", 10, -56 - (i - 1) * ROW_H)
 			row:Show()
 		else
-			row.playerName, row.chip.playerName = nil, nil
+			row.playerName = nil
 			row:Hide()
 		end
 	end
@@ -377,6 +362,11 @@ function RS:RenderBoard(model)
 	else
 		board.empty:SetText(L["BoardEmpty"])
 	end
+	local leftBottom = 56 + leftRows * ROW_H
+	board.clickTip:ClearAllPoints()
+	board.clickTip:SetPoint("TOPLEFT", board, "TOPLEFT", 20, -leftBottom - 6)
+	board.clickTip:SetShown(#waiting > 0)
+	if #waiting > 0 then leftBottom = leftBottom + CLICK_TIP_H end
 
 	local x = 10 + 210 + 10
 	board.awayHead:ClearAllPoints()
@@ -411,7 +401,7 @@ function RS:RenderBoard(model)
 	board.hereList:SetText(table.concat(names, ", "))
 	rightY = rightY + 18 + (#here > 0 and HERE_LINES * 14 or 0)
 
-	local bodyBottom = math.max(56 + leftRows * ROW_H, rightY) + 6
+	local bodyBottom = math.max(leftBottom, rightY) + 6
 	board.footerLine:ClearAllPoints()
 	board.footerLine:SetPoint("TOPLEFT", board, "TOPLEFT", 0, -bodyBottom)
 	board.footerLine:SetPoint("TOPRIGHT", board, "TOPRIGHT", 0, -bodyBottom)

@@ -495,9 +495,9 @@ function RS:PrepareSummon(name, unitIsExplicit, unit)
 		print(L["noRaid"])
 		return false
 	end
-	-- Both casts go to the row's raid unit. A row's right-click keeps the
+	-- Both casts go to the row's raid unit. A legacy row's right-click keeps the
 	-- original addon's rule that the current target must be the player on the row;
-	-- the Summon button skips it.
+	-- a raid board row's left-click skips it.
 	if not unitIsExplicit then
 		local targetname = UnitName("target")
 		if targetname == nil then return false end

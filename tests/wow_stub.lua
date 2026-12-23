@@ -43,7 +43,7 @@ function M.new(opts)
 		state = {
 			roster = opts.roster or {}, zone = opts.zone or "Wyrmbog", subzone = opts.subzone or "",
 			class = opts.class or "WARLOCK", mana = opts.mana or 2450, target = opts.target, targetSurname = opts.targetSurname,
-			combat = false, lockdown = false, time = 100, inRaid = true, ctrl = false, shift = false,
+			combat = false, lockdown = false, time = 100, inRaid = true, ctrl = false, alt = false, shift = false,
 		},
 		secret = {},
 	}
@@ -86,6 +86,7 @@ function M.new(opts)
 	end
 	G.InCombatLockdown = function() return S.combat end
 	G.IsControlKeyDown = function() return S.ctrl end
+	G.IsAltKeyDown = function() return S.alt end
 	G.IsShiftKeyDown = function() return S.shift end
 	G.FlashClientIcon = function() env.flashed = env.flashed + 1 end
 	G.GetClassColor = function(c) return 0.5, 0.5, 0.5, "ff808080" end

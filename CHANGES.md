@@ -4,6 +4,14 @@ RaidSummon Forever is a modified version of RaidSummon 5.4.0 by Tyche-Wild Growt
 (isitLoVe), licensed under the GNU General Public License v3.0. These notes are
 the dated statement of changes the licence asks for (section 5a).
 
+## 1.3.0 (2026-12-23)
+
+- The raid board's waiting rows no longer have a Summon button. Left-click a row
+  to cast Ritual of Summoning on that player directly, right-click to target
+  them, and Alt+left-click or Ctrl+left-click to remove them. A short tip under
+  the list names these clicks.
+- The legacy window keeps the original clicks.
+
 ## 1.2.1 (2026-12-23)
 
 - Fixed right-click summoning aborting with "Summoning aborted. Your target ...

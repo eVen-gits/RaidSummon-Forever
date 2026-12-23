@@ -23,12 +23,12 @@ Their names are added to the raid board and synced to every Warlock using the ad
 
 The raid board shows:
 
-- **Waiting**: who asked, how long ago, and a Summon button. Tanks are listed first,
+- **Waiting**: who asked and how long ago. Tanks are listed first,
   then warlocks, then healers, then everyone else, in the order they asked. Tanks and
   healers are the roles set in the raid; with no roles set, warlocks come first.
-  Left-click a row to target the player, right-click to cast Ritual of Summoning on
-  the current target, Ctrl+left-click to remove the player from every user's list.
-  The Summon button casts on that player directly.
+  Left-click a row to cast Ritual of Summoning on that player directly, right-click to
+  target the player, Alt+left-click or Ctrl+left-click to remove the player from every
+  user's list. A short tip under the list names these clicks.
 - **Also away**: raid members in another zone. Click a row to add them to the list.
 - **Here**: everyone else in the raid.
 

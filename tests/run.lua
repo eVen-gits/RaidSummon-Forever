@@ -182,7 +182,7 @@ test("under 300 mana aborts, 300 casts", function()
 	eq(env.RS:PrepareSummon("Zeus", false, "raid2"), true, "300 mana")
 end)
 
-test("the Summon button needs no target but still checks mana and class", function()
+test("the raid board's left-click summon needs no target but still checks mana and class", function()
 	local env = fresh({ roster = raid20(), target = nil, mana = 2450 })
 	eq(env.RS:PrepareSummon("Zeus", true), true, "no target")
 	env.state.mana = 299
@@ -266,15 +266,13 @@ test("a summon click in lockdown keeps the clicked row's unit until the click is
 	local RS = env.RS
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	RS:OnCommReceived("RSADD", "Hera", "RAID", "Nyx")
-	local row, chip = RS.board.waitingRows[1], RS.board.waitingRows[1].chip
+	local row = RS.board.waitingRows[1]
 	eq(row:GetAttribute("unit"), "raid2", "Zeus first")
 	env.state.lockdown = true
-	RS:RowPreClick(row, "RightButton")
-	eq(row:GetAttribute("unit"), "raid2", "row unit after right-click PreClick")
-	RS:SummonPreClick(chip)
-	eq(chip:GetAttribute("unit"), "raid2", "chip unit after Summon PreClick")
+	RS:BoardRowPreClick(row, "LeftButton")
+	eq(row:GetAttribute("unit"), "raid2", "row unit after left-click PreClick")
 	env.state.ctrl = true
-	RS:RowPreClick(row, "LeftButton")
+	RS:BoardRowPreClick(row, "LeftButton")
 	eq(row:GetAttribute("unit"), "raid2", "row unit after ctrl-click")
 	env.runTimers()
 	eq(row:GetAttribute("unit"), "raid4", "next player once the click is over")
@@ -367,11 +365,10 @@ test("rows are drawn with secure target and cast attributes", function()
 	RS:UpdateList()
 	local row = env.G.RaidSummonForeverBoard and RS.board.waitingRows[1]
 	eq(row.playerName, "Zeus", "row name")
-	eq(row:GetAttribute("type1"), "target", "left click")
+	eq(row:GetAttribute("type1"), "spell", "left click")
 	eq(row:GetAttribute("unit"), "raid2", "unit")
-	eq(row:GetAttribute("type2"), "spell", "right click")
+	eq(row:GetAttribute("type2"), "target", "right click")
 	eq(row:GetAttribute("spell"), "698", "spell id")
-	eq(row.chip:GetAttribute("unit"), "raid2", "chip unit")
 	eq(row.wait:GetText(), "1:05", "wait text")
 	eq(RS.board:IsShown(), true, "board shown")
 	eq(RS.board.waitingRows[2]:IsShown(), false, "unused row hidden")
@@ -391,44 +388,58 @@ test("rows and attributes do not change in combat and are redrawn after it", fun
 	RS:PLAYER_REGEN_ENABLED()
 	eq(second.playerName, "Hera", "second row after combat")
 	eq(second:GetAttribute("unit"), "raid4", "unit after combat")
-	eq(second:GetAttribute("type1"), "target", "type after combat")
+	eq(second:GetAttribute("type1"), "spell", "type after combat")
 end)
 
-test("a failed check cancels the right-click cast, a good one allows it", function()
-	local env = fresh({ roster = raid20(), target = "Hera" })
+-- Intent: the owner asked to drop the raid board's Summon button for a short
+-- tip, with left-click summoning, right-click targeting and Alt or Ctrl removing.
+
+test("a raid board left-click casts on the row's player without targeting, a failed check cancels it", function()
+	local env = fresh({ roster = raid20(), target = "Hera", mana = 299 })
 	local RS = env.RS
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	local row = RS.board.waitingRows[1]
-	RS:RowPreClick(row, "RightButton")
-	eq(row:GetAttribute("type2"), "", "cancelled on target mismatch")
-	env.state.target = "Zeus"
-	RS:RowPreClick(row, "RightButton")
-	eq(row:GetAttribute("type2"), "spell", "allowed")
+	RS:BoardRowPreClick(row, "LeftButton")
+	eq(row:GetAttribute("type1"), "", "cancelled under 300 mana")
+	env.state.mana = 2450
+	RS:BoardRowPreClick(row, "LeftButton")
+	eq(row:GetAttribute("type1"), "spell", "allowed with someone else targeted")
+	eq(env.sent[1].msg, "RaidSummon: Summoning you to Wyrmbog", "announced to Zeus")
 end)
 
-test("right-click casts on a target whose surname the game returns in the realm slot", function()
-	-- WoW Forever: UnitName("target") is "Elroy", "Jenkins"; the roster name is "Elroy Jenkins".
-	local roster = raid20()
-	roster[2].name = "Elroy Jenkins"
-	local env = fresh({ roster = roster, target = "Elroy", targetSurname = "Jenkins" })
+test("a raid board right-click only targets and announces nothing", function()
+	local env = fresh({ roster = raid20(), target = "Zeus" })
 	local RS = env.RS
-	RS:OnCommReceived("RSADD", "Elroy Jenkins", "RAID", "Nyx")
+	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	local row = RS.board.waitingRows[1]
-	RS:RowPreClick(row, "RightButton")
-	eq(row:GetAttribute("type2"), "spell", "allowed")
-	env.state.target, env.state.targetSurname = "Hera", nil
-	RS:RowPreClick(row, "RightButton")
-	eq(row:GetAttribute("type2"), "", "other target still cancelled")
+	RS:BoardRowPreClick(row, "RightButton")
+	eq(row:GetAttribute("type2"), "target", "right click")
+	eq(#env.sent, 0, "announcements")
 end)
 
-test("ctrl-left-click on a row asks everyone to remove the player", function()
+test("alt- or ctrl-left-click on a raid board row asks everyone to remove the player and casts nothing", function()
+	for _, key in ipairs({ "alt", "ctrl" }) do
+		local env = fresh()
+		local RS = env.RS
+		RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+		env.state[key] = true
+		RS:BoardRowPreClick(RS.board.waitingRows[1], "LeftButton")
+		eq(env.comm[#env.comm][1], "RSRMM", key .. " prefix")
+		eq(env.comm[#env.comm][2], "Zeus", key .. " payload")
+		eq(#env.sent, 0, key .. " announcements")
+	end
+end)
+
+test("the click tip shows under the waiting rows only while someone waits", function()
 	local env = fresh()
 	local RS = env.RS
+	eq(RS.board.clickTip:GetText(), "Left: summon \194\183 Right: target\nAlt or Ctrl: remove", "tip text")
+	RS:ExecuteToggle()
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
-	env.state.ctrl = true
-	RS:RowPreClick(RS.board.waitingRows[1], "LeftButton")
-	eq(env.comm[#env.comm][1], "RSRMM", "prefix")
-	eq(env.comm[#env.comm][2], "Zeus", "payload")
+	eq(RS.board.clickTip:IsShown(), true, "shown with a waiting player")
+	RS:OnCommReceived("RSRM", "Zeus", "RAID", "Nyx")
+	eq(RS.board:IsShown(), true, "board kept open by hand")
+	eq(RS.board.clickTip:IsShown(), false, "hidden with nobody waiting")
 end)
 
 test("the window hides when the list empties unless it was opened by hand", function()
@@ -444,11 +455,10 @@ test("the window hides when the list empties unless it was opened by hand", func
 	eq(RS.board:IsShown(), true, "stays open")
 end)
 
-test("secure rows and Summon buttons act on the up-click PreClick runs on", function()
+test("secure rows act on the up-click PreClick runs on", function()
 	local env = fresh()
 	for _, row in ipairs(env.RS.board.waitingRows) do
 		eq(row:GetAttribute("useOnKeyDown"), false, "row")
-		eq(row.chip:GetAttribute("useOnKeyDown"), false, "chip")
 	end
 end)
 
@@ -549,6 +559,22 @@ test("legacy right-click casts only on the target match, ctrl-click removes", fu
 	RS:RowPreClick(row, "LeftButton")
 	eq(env.comm[#env.comm][1], "RSRMM", "removal prefix")
 	eq(env.comm[#env.comm][2], "Zeus", "removal payload")
+end)
+
+test("legacy right-click casts on a target whose surname the game returns in the realm slot", function()
+	-- WoW Forever: UnitName("target") is "Elroy", "Jenkins"; the roster name is "Elroy Jenkins".
+	local roster = raid20()
+	roster[2].name = "Elroy Jenkins"
+	local env = fresh({ roster = roster, target = "Elroy", targetSurname = "Jenkins" })
+	local RS = env.RS
+	RS.db.profile.skin = "legacy"
+	RS:OnCommReceived("RSADD", "Elroy Jenkins", "RAID", "Nyx")
+	local row = RS.legacy.rows[1]
+	RS:RowPreClick(row, "RightButton")
+	eq(row:GetAttribute("type2"), "spell", "allowed")
+	env.state.target, env.state.targetSurname = "Hera", nil
+	RS:RowPreClick(row, "RightButton")
+	eq(row:GetAttribute("type2"), "", "other target still cancelled")
 end)
 
 test("legacy lists waiting warlocks first and shows at most ten names", function()
@@ -659,7 +685,7 @@ test("EllesmereUI skins the window, buttons and fonts when it is installed", fun
 	end
 	eq(skinned("Shell", board), true, "shell")
 	eq(skinned("CloseButton", board.close), true, "close")
-	eq(skinned("Button", board.waitingRows[1].chip), true, "chip")
+	eq(skinned("Font", board.clickTip), true, "click tip font")
 	eq(skinned("Font", board.title), true, "font")
 end)
 
@@ -678,7 +704,6 @@ test("the skin hides our close glyph and paints accents in the user's colour", f
 	eq(board.close.label:IsShown(), false, "own X hidden")
 	eq(board.accent._color[1], 0.1, "underline red")
 	eq(board.waitingHead._color[3], 0.3, "heading blue")
-	eq(board.waitingRows[1].chip.label._color[2], 0.2, "chip label green")
 	color = { 0.9, 0.8, 0.7 }
 	watchers[1]()
 	eq(board.accent._color[1], 0.9, "underline after live change")
@@ -711,7 +736,7 @@ test("the TOC targets Forever, names its saved variables and lists existing file
 	local toc = readAll("RaidSummonForever/RaidSummonForever.toc")
 	eq(toc:match("## Interface: (%d+)"), "16001", "interface")
 	eq(toc:match("## SavedVariables: (%S+)"), "RaidSummonForeverDB", "saved variables")
-	eq(toc:match("## Version: (%S+)"), "1.2.1", "version")
+	eq(toc:match("## Version: (%S+)"), "1.3.0", "version")
 	local count = 0
 	for line in toc:gmatch("[^\r\n]+") do
 		if not line:match("^#") and line:match("%S") then
