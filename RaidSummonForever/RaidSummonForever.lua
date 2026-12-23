@@ -55,6 +55,16 @@ local options = {
 					set = "SetOptionFlashwindow",
 					order = 14,
 				},
+				skin = {
+					type = "select",
+					name = L["OptionSkinName"],
+					desc = L["OptionSkinDesc"],
+					values = "ValuesSkin",
+					style = "dropdown",
+					get = "GetOptionSkin",
+					set = "SetOptionSkin",
+					order = 15,
+				},
 			}
 		},
 		commands = {
@@ -188,6 +198,7 @@ local defaults = {
 		raidmsg = true,
 		zone = true,
 		flashwindow = true,
+		skin = "board",
 		keywordsinit = false,
 	},
 }
@@ -277,7 +288,9 @@ function RS:OnEnable()
 	Menu.ModifyMenu("MENU_UNIT_RAID_PLAYER", addEntries)
 	Menu.ModifyMenu("MENU_UNIT_SELF", addEntries)
 
+	-- both windows exist from load; only the chosen one is ever drawn
 	self:CreateBoard()
+	self:CreateLegacy()
 end
 
 function RS:OnDisable()
@@ -596,7 +609,71 @@ function RS:UpdateList()
 		return
 	end
 	self.rosterDirty = false
-	self:RenderBoard(self:BuildModel())
+	local model = self:BuildModel()
+	if self:GetWindowStyle() == "legacy" then
+		self:RenderLegacy(model)
+		self:HideBoard()
+	else
+		self:RenderBoard(model)
+		if self.legacy then self.legacy:Hide() end
+	end
+end
+
+-- Window styles ---------------------------------------------------------------
+
+-- An unknown saved value counts as the raid board.
+function RS:GetWindowStyle()
+	return self.db.profile.skin == "legacy" and "legacy" or "board"
+end
+
+function RS:ActiveWindow()
+	return self:GetWindowStyle() == "legacy" and self.legacy or self.board
+end
+
+function RS:IsWindowShown()
+	local w = self:ActiveWindow()
+	return w and w:IsShown()
+end
+
+function RS:ShowWindow()
+	local w = self:ActiveWindow()
+	if w then w:Show() end
+end
+
+function RS:HideWindow()
+	local w = self:ActiveWindow()
+	if w then w:Hide() end
+end
+
+-- Switches at once out of combat. Both windows hold secure buttons, which
+-- cannot be shown or hidden in combat, so a switch then is refused.
+function RS:SetWindowStyle(style)
+	if style ~= "legacy" and style ~= "board" then return false end
+	if InCombatLockdown() then
+		print(L["Lockdown"])
+		return false
+	end
+	local wasShown = self:IsWindowShown()
+	self.db.profile.skin = style
+	self:UpdateList()
+	if wasShown then self:ShowWindow() end
+	return true
+end
+
+function RS:ValuesSkin()
+	return { legacy = L["SkinLegacy"], board = L["SkinBoard"] }
+end
+
+function RS:GetOptionSkin(info) return self:GetWindowStyle() end
+
+function RS:SetOptionSkin(info, value)
+	if value ~= "legacy" and value ~= "board" then
+		print(L["SkinUnknown"])
+		return
+	end
+	if self:SetWindowStyle(value) then
+		print(L["SkinChanged"](value == "legacy" and L["SkinLegacy"] or L["SkinBoard"]))
+	end
 end
 
 -- Options and commands --------------------------------------------------------
@@ -654,13 +731,13 @@ function RS:ExecuteToggle()
 		print(L["Lockdown"])
 		return
 	end
-	if self:IsBoardShown() then
+	if self:IsWindowShown() then
 		self.pinned = false
-		self:HideBoard()
+		self:HideWindow()
 	else
 		self.pinned = true
 		self:UpdateList()
-		self:ShowBoard()
+		self:ShowWindow()
 	end
 end
 
@@ -745,7 +822,7 @@ function RS:RefreshConfig()
 	end
 end
 
--- Fills the board with sample players for screenshots and layout checks:
+-- Fills the active window with sample players for screenshots and layout checks:
 -- /script RaidSummonForever:DummyFill()
 function RS:DummyFill()
 	local classes = { "WARLOCK", "SHAMAN", "PALADIN", "MAGE", "HUNTER", "DRUID", "PRIEST", "ROGUE", "WARRIOR" }
@@ -759,6 +836,10 @@ function RS:DummyFill()
 	for _, name in ipairs({ "Ondrel", "Tilda", "Harkon", "Ivra", "Dunmore", "Pell", "Quin", "Rhosyn" }) do
 		table.insert(model.here, { name = name, fileName = "MAGE" })
 	end
-	self:RenderBoard(model)
-	self:ShowBoard()
+	if self:GetWindowStyle() == "legacy" then
+		self:RenderLegacy(model)
+	else
+		self:RenderBoard(model)
+	end
+	self:ShowWindow()
 end

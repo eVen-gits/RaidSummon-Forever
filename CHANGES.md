@@ -4,6 +4,16 @@ RaidSummon Forever is a modified version of RaidSummon 5.4.0 by Tyche-Wild Growt
 (isitLoVe), licensed under the GNU General Public License v3.0. These notes are
 the dated statement of changes the licence asks for (section 5a).
 
+## 1.1.0 (2026-12-23)
+
+- Added a legacy window style, rebuilt from RaidSummon 5.4.0: a plain black list
+  of up to ten waiting players, warlocks first. It keeps the original clicks and
+  moves with Shift+drag. It is not skinned by EllesmereUI.
+- Added the profile setting Window style (AddOns settings, or `/rs skin legacy`
+  and `/rs skin board`). The raid board stays the default. Switching applies at
+  once out of combat and is refused in combat.
+- `DummyFill` fills the active style. The new strings are English only.
+
 ## 1.0.0 (2026-12-22)
 
 Port to WoW Forever 1.60.1 (interface 16001).

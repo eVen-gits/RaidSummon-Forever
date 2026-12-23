@@ -373,6 +373,159 @@ test("secure rows and Summon buttons act on the up-click PreClick runs on", func
 	end
 end)
 
+-- Window styles ------------------------------------------------------------------
+-- Intent: the owner asked for a legacy style beside the raid board; new installs
+-- keep opening the board.
+
+local function waitFor(RS, names)
+	for _, n in ipairs(names) do RS:OnCommReceived("RSADD", n, "RAID", "Nyx") end
+end
+
+test("new profiles open the raid board and both windows exist from load", function()
+	local env = fresh()
+	eq(env.RS.db.profile.skin, "board", "default style")
+	eq(env.RS:GetWindowStyle(), "board", "active style")
+	eq(env.RS.board ~= nil and env.RS.legacy ~= nil, true, "both built")
+end)
+
+test("a style switch shows one window and hides the other", function()
+	local env = fresh()
+	local RS = env.RS
+	waitFor(RS, { "Zeus" })
+	eq(RS.board:IsShown(), true, "board shown")
+	eq(RS.legacy:IsShown(), false, "legacy hidden")
+	RS:SetOptionSkin(nil, "legacy")
+	eq(RS.db.profile.skin, "legacy", "saved")
+	eq(RS.legacy:IsShown(), true, "legacy shown")
+	eq(RS.board:IsShown(), false, "board hidden")
+	RS:SetOptionSkin(nil, "board")
+	eq(RS.board:IsShown(), true, "board back")
+	eq(RS.legacy:IsShown(), false, "legacy hidden again")
+end)
+
+test("a window opened by hand stays open across a switch", function()
+	local env = fresh()
+	local RS = env.RS
+	RS:ExecuteToggle()
+	eq(RS.board:IsShown(), true, "board opened")
+	RS:SetOptionSkin(nil, "legacy")
+	eq(RS.legacy:IsShown(), true, "legacy opened in its place")
+	eq(RS.board:IsShown(), false, "board hidden")
+	RS:ExecuteToggle()
+	eq(RS.legacy:IsShown(), false, "toggle closes the active window")
+end)
+
+test("a style switch is refused in combat and prints the lockdown line", function()
+	local env = fresh()
+	local RS = env.RS
+	waitFor(RS, { "Zeus" })
+	env.state.combat = true
+	RS:SetOptionSkin(nil, "legacy")
+	eq(RS.db.profile.skin, "board", "style kept")
+	eq(RS.board:IsShown(), true, "board still shown")
+	eq(RS.legacy:IsShown(), false, "legacy still hidden")
+	eq(env.prints[#env.prints], env.L["Lockdown"], "message")
+end)
+
+test("the Window style select lists both styles and an unknown value is refused", function()
+	local env = fresh()
+	local RS = env.RS
+	local opt = env.options["RaidSummonForever"].args.options.args.skin
+	eq(opt.type, "select", "type")
+	eq(opt.name, "Window style", "name")
+	local values = RS:ValuesSkin()
+	eq(values.legacy, "Legacy", "legacy label")
+	eq(values.board, "Raid board", "board label")
+	RS:SetOptionSkin(nil, "fancy")
+	eq(RS.db.profile.skin, "board", "unchanged")
+	eq(env.prints[#env.prints], env.L["SkinUnknown"], "message")
+	RS.db.profile.skin = "fancy"
+	eq(RS:GetWindowStyle(), "board", "unknown saved value acts as board")
+end)
+
+test("legacy rows carry the original click actions", function()
+	local env = fresh()
+	local RS = env.RS
+	RS.db.profile.skin = "legacy"
+	waitFor(RS, { "Zeus" })
+	local row = RS.legacy.rows[1]
+	eq(row.playerName, "Zeus", "name")
+	eq(row.name:GetText(), "Zeus", "text")
+	eq(row:GetAttribute("type1"), "target", "left click")
+	eq(row:GetAttribute("unit"), "raid2", "unit")
+	eq(row:GetAttribute("type2"), "spell", "right click")
+	eq(row:GetAttribute("spell"), "698", "spell id")
+	eq(row:GetAttribute("useOnKeyDown"), false, "up-click")
+	eq(RS.legacy.rows[2]:IsShown(), false, "unused row hidden")
+end)
+
+test("legacy right-click casts only on the target match, ctrl-click removes", function()
+	local env = fresh({ roster = raid20(), target = "Hera" })
+	local RS = env.RS
+	RS.db.profile.skin = "legacy"
+	waitFor(RS, { "Zeus" })
+	local row = RS.legacy.rows[1]
+	RS:RowPreClick(row, "RightButton")
+	eq(row:GetAttribute("type2"), "", "cancelled on mismatch")
+	env.state.target = "Zeus"
+	RS:RowPreClick(row, "RightButton")
+	eq(row:GetAttribute("type2"), "spell", "allowed")
+	env.state.ctrl = true
+	RS:RowPreClick(row, "LeftButton")
+	eq(env.comm[#env.comm][1], "RSRMM", "removal prefix")
+	eq(env.comm[#env.comm][2], "Zeus", "removal payload")
+end)
+
+test("legacy lists waiting warlocks first and shows at most ten names", function()
+	local roster = {}
+	for i = 1, 12 do roster[i] = { name = "P" .. i, class = "MAGE", zone = "Wyrmbog" } end
+	roster[12].class = "WARLOCK"
+	local env = fresh({ roster = roster })
+	local RS = env.RS
+	RS.db.profile.skin = "legacy"
+	for i = 1, 12 do RS:OnCommReceived("RSADD", "P" .. i, "RAID", "P1") end
+	eq(RS.legacy.rows[1].playerName, "P12", "warlock first")
+	eq(RS.legacy.rows[2].playerName, "P1", "then request order")
+	eq(RS.legacy.rows[10].playerName, "P9", "tenth row")
+	eq(#RS.legacy.rows, 10, "row pool")
+	eq(RS.legacy.rows[10]:IsShown(), true, "last row shown")
+end)
+
+test("legacy window moves on shift-drag only, out of combat, and saves its own position", function()
+	local env = fresh()
+	local RS = env.RS
+	local moved, stopped = 0, 0
+	RS.legacy.StartMoving = function() moved = moved + 1 end
+	RS.legacy.StopMovingOrSizing = function() stopped = stopped + 1 end
+	RS.legacy._scripts.OnDragStart()
+	eq(moved, 0, "no shift")
+	env.state.shift = true
+	env.state.combat = true
+	RS.legacy.rows[1]._scripts.OnDragStart()
+	eq(moved, 0, "combat")
+	env.state.combat = false
+	RS.legacy.rows[1]._scripts.OnDragStart()
+	eq(moved, 1, "shift-drag on a row moves the window")
+	RS.legacy._scripts.OnDragStop()
+	eq(stopped, 1, "stopped")
+	eq(RS.db.profile.legacyPos.x, 5, "legacy position saved")
+	eq(RS.db.profile.pos, nil, "board position untouched")
+end)
+
+test("DummyFill fills the active window only", function()
+	local env = fresh()
+	local RS = env.RS
+	RS:SetOptionSkin(nil, "legacy")
+	RS:DummyFill()
+	eq(RS.legacy:IsShown(), true, "legacy shown")
+	eq(RS.legacy.rows[10].playerName, "Kronos", "ten names")
+	eq(RS.board:IsShown(), false, "board hidden")
+	RS:SetOptionSkin(nil, "board")
+	RS:DummyFill()
+	eq(RS.board:IsShown(), true, "board shown")
+	eq(RS.legacy:IsShown(), false, "legacy hidden")
+end)
+
 test("closing and dragging the board are refused in combat", function()
 	local env = fresh()
 	local RS = env.RS
@@ -465,7 +618,7 @@ test("the TOC targets Forever, names its saved variables and lists existing file
 	local toc = readAll("RaidSummonForever/RaidSummonForever.toc")
 	eq(toc:match("## Interface: (%d+)"), "16001", "interface")
 	eq(toc:match("## SavedVariables: (%S+)"), "RaidSummonForeverDB", "saved variables")
-	eq(toc:match("## Version: (%S+)"), "1.0.0", "version")
+	eq(toc:match("## Version: (%S+)"), "1.1.0", "version")
 	local count = 0
 	for line in toc:gmatch("[^\r\n]+") do
 		if not line:match("^#") and line:match("%S") then
@@ -480,7 +633,7 @@ test("the TOC targets Forever, names its saved variables and lists existing file
 end)
 
 test("no source calls APIs that Forever removed", function()
-	for _, file in ipairs({ "RaidSummonForever.lua", "Board.lua" }) do
+	for _, file in ipairs({ "RaidSummonForever.lua", "Board.lua", "Legacy.lua" }) do
 		local src = readAll("RaidSummonForever/" .. file)
 		for _, banned in ipairs({ "[^_.%w]GetAddOnMetadata", "[^%.%w_]SendChatMessage%(", "23598" }) do
 			if src:find(banned) then error(file .. " uses " .. banned) end

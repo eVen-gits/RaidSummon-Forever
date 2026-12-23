@@ -34,7 +34,7 @@ function M.new(opts)
 		state = {
 			roster = opts.roster or {}, zone = opts.zone or "Wyrmbog", subzone = opts.subzone or "",
 			class = opts.class or "WARLOCK", mana = opts.mana or 2450, target = opts.target,
-			combat = false, lockdown = false, time = 100, inRaid = true, ctrl = false,
+			combat = false, lockdown = false, time = 100, inRaid = true, ctrl = false, shift = false,
 		},
 		secret = {},
 	}
@@ -63,6 +63,7 @@ function M.new(opts)
 	end
 	G.InCombatLockdown = function() return S.combat end
 	G.IsControlKeyDown = function() return S.ctrl end
+	G.IsShiftKeyDown = function() return S.shift end
 	G.FlashClientIcon = function() env.flashed = env.flashed + 1 end
 	G.GetClassColor = function(c) return 0.5, 0.5, 0.5, "ff808080" end
 	G.GetItemCount = function() return 6 end
@@ -78,7 +79,7 @@ function M.new(opts)
 	G.issecretvalue = function(v) return env.secret[v] == true end
 	G.Menu = { ModifyMenu = function(name, fn) env.events["menu:" .. name] = fn end }
 	G.Settings = { OpenToCategory = function(id) env.openedCategory = id end }
-	G.C_AddOns = { GetAddOnMetadata = function(_, f) return f == "Version" and "1.0.0" or "Author" end }
+	G.C_AddOns = { GetAddOnMetadata = function(_, f) return f == "Version" and "1.1.0" or "Author" end }
 	G.C_ChatInfo = {
 		SendChatMessage = function(msg, chatType, lang, target)
 			table.insert(env.sent, { msg = msg, chatType = chatType, target = target })
@@ -131,6 +132,7 @@ function M.new(opts)
 	load(ROOT .. "Locales/RaidSummonForever-enUS.lua")
 	load(ROOT .. "RaidSummonForever.lua")
 	load(ROOT .. "Board.lua")
+	load(ROOT .. "Legacy.lua")
 	env.RS = G.RaidSummonForever
 	env.load = load
 	-- Runs the timers scheduled so far, as the client would once their delay passed.

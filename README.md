@@ -33,7 +33,24 @@ The raid board shows:
 Summoning announces the player and zone by whisper and in raid chat (configurable)
 and removes the player from the list for everybody. Drag the window by its title bar.
 Commands: `/rs` or `/raidsummon` (`config`, `toggle`, `list`, `clear`, `add`, `addall`,
-`remove`, `kwlist`, `kwadd`, `kwremove`). The raid frame menu has Add and Remove entries.
+`remove`, `skin`, `kwlist`, `kwadd`, `kwremove`). The raid frame menu has Add and Remove entries.
+
+## Window styles
+
+Two window styles are built at load; only the chosen one is drawn.
+
+- **Raid board** (default): the window described above.
+- **Legacy**: RaidSummon 5.4.0's plain black list of up to ten waiting players,
+  warlocks first, in class colours. Left-click targets, right-click casts Ritual of
+  Summoning on the current target when it is the player on the row, Ctrl+left-click
+  removes the player. Hold Shift and drag to move it. It keeps its own position and
+  is never skinned by EllesmereUI.
+
+Choose the style with **Window style** in the AddOns settings, or `/rs skin legacy`
+and `/rs skin board`. The choice is saved per profile and applies at once, but not
+in combat. `/script RaidSummonForever:DummyFill()` fills the active style with
+sample players. Other languages show the English text for the new setting until
+translated.
 
 ## Settings
 
