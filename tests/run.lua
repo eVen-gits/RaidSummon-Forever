@@ -30,6 +30,10 @@ local function fresh(opts)
 	return env
 end
 
+local function waitFor(RS, names)
+	for _, n in ipairs(names) do RS:OnCommReceived("RSADD", n, "RAID", "Nyx") end
+end
+
 -- Keywords ------------------------------------------------------------------
 
 test("default keywords ^123$, ^sum, ^port ask for a summon", function()
@@ -294,6 +298,66 @@ test("model puts waiting warlocks first and splits the rest by zone", function()
 	eq(m.total, 10, "total")
 end)
 
+-- Summon priority -----------------------------------------------------------------
+-- Intent: the owner asked for tanks to be summoned first, then warlocks, then
+-- healers, by the raid roles Forever now has; with no role set the order stays
+-- warlocks first (the test above).
+
+local function rolesRaid()
+	return {
+		{ name = "Nyx", class = "WARLOCK", zone = "Wyrmbog", role = "DAMAGER" },
+		{ name = "Zeus", class = "SHAMAN", zone = "Wyrmbog", role = "HEALER" },
+		{ name = "Eros", class = "WARRIOR", zone = "Wyrmbog", role = "TANK" },
+		{ name = "Hera", class = "MAGE", zone = "Wyrmbog", role = "DAMAGER" },
+		{ name = "Artemis", class = "WARLOCK", zone = "Wyrmbog", role = "TANK" },
+		{ name = "Athene", class = "PRIEST", zone = "Wyrmbog", role = "HEALER" },
+		{ name = "Demeter", class = "ROGUE", zone = "Wyrmbog", role = "NONE" },
+		{ name = "Aphrodite", class = "DRUID", zone = "Wyrmbog", role = "TANK" },
+		{ name = "Ares", class = "WARLOCK", zone = "Wyrmbog", role = "NONE" },
+	}
+end
+
+local function waitingNames(model)
+	local w = {}
+	for _, e in ipairs(model.waiting) do table.insert(w, e.name) end
+	return table.concat(w, ",")
+end
+
+test("waiting players go tanks, warlocks, healers, then the rest, each in request order", function()
+	local env = fresh({ roster = rolesRaid() })
+	local RS = env.RS
+	waitFor(RS, { "Hera", "Zeus", "Nyx", "Eros", "Demeter", "Athene", "Ares", "Aphrodite", "Artemis" })
+	-- Artemis is a warlock set as tank, so goes with the tanks
+	eq(waitingNames(RS:BuildModel()), "Eros,Aphrodite,Artemis,Nyx,Ares,Zeus,Athene,Hera,Demeter", "waiting order")
+end)
+
+test("a role Forever hands back secret counts as no role", function()
+	local raid = rolesRaid()
+	local env = fresh({ roster = raid })
+	local RS = env.RS
+	-- only Eros answers TANK among these three, and that answer is secret
+	env.secret["TANK"] = true
+	waitFor(RS, { "Hera", "Eros", "Nyx" })
+	eq(waitingNames(RS:BuildModel()), "Nyx,Hera,Eros", "Eros without a readable role")
+end)
+
+test("a role change redraws both window styles in the new order", function()
+	local raid = rolesRaid()
+	raid[3].role = "NONE" -- Eros has no role yet
+	local env = fresh({ roster = raid })
+	local RS = env.RS
+	waitFor(RS, { "Hera", "Eros" })
+	eq(RS.board.waitingRows[1].playerName, "Hera", "request order before roles")
+	raid[3].role = "TANK"
+	RS[env.events["PLAYER_ROLES_ASSIGNED"]](RS, "PLAYER_ROLES_ASSIGNED")
+	eq(RS.board.waitingRows[1].playerName, "Eros", "board: tank first")
+	eq(RS.board.waitingRows[1]:GetAttribute("unit"), "raid3", "board: summon goes to the tank")
+	RS:SetOptionSkin(nil, "legacy")
+	eq(RS.legacy.rows[1].playerName, "Eros", "legacy: tank first")
+	eq(RS.legacy.rows[1]:GetAttribute("unit"), "raid3", "legacy: summon goes to the tank")
+	eq(RS.legacy.rows[2].playerName, "Hera", "legacy: then the rest")
+end)
+
 test("rows are drawn with secure target and cast attributes", function()
 	local env = fresh()
 	local RS = env.RS
@@ -376,10 +440,6 @@ end)
 -- Window styles ------------------------------------------------------------------
 -- Intent: the owner asked for a legacy style beside the raid board; new installs
 -- keep opening the board.
-
-local function waitFor(RS, names)
-	for _, n in ipairs(names) do RS:OnCommReceived("RSADD", n, "RAID", "Nyx") end
-end
 
 test("new profiles open the raid board and both windows exist from load", function()
 	local env = fresh()
@@ -636,7 +696,7 @@ test("the TOC targets Forever, names its saved variables and lists existing file
 	local toc = readAll("RaidSummonForever/RaidSummonForever.toc")
 	eq(toc:match("## Interface: (%d+)"), "16001", "interface")
 	eq(toc:match("## SavedVariables: (%S+)"), "RaidSummonForeverDB", "saved variables")
-	eq(toc:match("## Version: (%S+)"), "1.1.0", "version")
+	eq(toc:match("## Version: (%S+)"), "1.2.0", "version")
 	local count = 0
 	for line in toc:gmatch("[^\r\n]+") do
 		if not line:match("^#") and line:match("%S") then

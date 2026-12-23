@@ -106,8 +106,8 @@ function RS:LegacyDragStop()
 	self.db.profile.legacyPos = { point = point, relativePoint = relativePoint, x = x, y = y }
 end
 
--- Draws a model from RS:BuildModel: the first ROWS waiting players, warlocks
--- first. Call out of combat only.
+-- Draws a model from RS:BuildModel: the first ROWS waiting players, in its
+-- summon order. Call out of combat only.
 function RS:RenderLegacy(model)
 	local f = self:CreateLegacy()
 	for i, row in ipairs(f.rows) do

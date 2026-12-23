@@ -272,6 +272,8 @@ function RS:OnEnable()
 	self:RegisterEvent("GROUP_JOINED", "GroupEvent")
 	self:RegisterEvent("GROUP_LEFT", "GroupEvent")
 	self:RegisterEvent("GROUP_ROSTER_UPDATE")
+	-- a role change reorders the waiting list
+	self:RegisterEvent("PLAYER_ROLES_ASSIGNED", "UpdateList")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", "FlushOutbox")
 	for _, event in ipairs({ "CHAT_MSG_RAID", "CHAT_MSG_PARTY", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER" }) do
@@ -556,8 +558,27 @@ end
 
 -- Window model ----------------------------------------------------------------
 
--- Splits the raid into waiting, away (other zone) and here. Warlocks that are
--- waiting come first. No frame code here, so it can be tested without a client.
+-- The role the raid assigned ("TANK", "HEALER", "DAMAGER" or "NONE"), or nil
+-- when Forever hands it back secret. The secret test comes first: comparing a
+-- secret value raises an error.
+local function assignedRole(index)
+	local role = UnitGroupRolesAssigned("raid" .. index)
+	if issecretvalue(role) then return nil end
+	return role
+end
+
+-- Summon order: tanks, then warlocks, then healers, then everyone else. A
+-- warlock set as tank goes with the tanks. Without roles this leaves warlocks
+-- first, as RaidSummon always ordered them.
+local function summonRank(role, fileName)
+	if role == "TANK" then return 1 end
+	if fileName == "WARLOCK" then return 2 end
+	if role == "HEALER" then return 3 end
+	return 4
+end
+
+-- Splits the raid into waiting, away (other zone) and here, with the waiting
+-- players in summon order. No frame code here, so it can be tested without a client.
 function RS:BuildModel()
 	local model = { waiting = {}, away = {}, here = {}, total = 0 }
 	local roster = self:getRaidMembers()
@@ -575,14 +596,14 @@ function RS:BuildModel()
 		if m then
 			table.insert(model.waiting, {
 				name = name, index = m.rIndex, fileName = m.rfileName, zone = m.rZone,
-				vip = m.rfileName == "WARLOCK", waited = now - (self.since[name] or now),
+				rank = summonRank(assignedRole(m.rIndex), m.rfileName), waited = now - (self.since[name] or now),
 			})
 		end
 	end
 	-- stable: table.sort is not, and equal rows would flicker between refreshes
 	for i, w in ipairs(model.waiting) do w.order = i end
 	table.sort(model.waiting, function(a, b)
-		if a.vip ~= b.vip then return a.vip end
+		if a.rank ~= b.rank then return a.rank < b.rank end
 		return a.order < b.order
 	end)
 	local waitingSet = {}
@@ -836,7 +857,7 @@ function RS:DummyFill()
 	local names = { "Nyx", "Zeus", "Eros", "Hera", "Artemis", "Athene", "Demeter", "Aphrodite", "Ares", "Kronos" }
 	local model = { waiting = {}, away = {}, here = {}, total = 20 }
 	for i, name in ipairs(names) do
-		table.insert(model.waiting, { name = name, fileName = classes[(i - 1) % #classes + 1], index = i, waited = i * 17, vip = i == 1 })
+		table.insert(model.waiting, { name = name, fileName = classes[(i - 1) % #classes + 1], index = i, waited = i * 17 })
 	end
 	table.insert(model.away, { name = "Garrick", fileName = "PALADIN", zone = "Stranglethorn Vale" })
 	table.insert(model.away, { name = "Sefa", fileName = "DRUID", zone = "Un'Goro Crater" })
