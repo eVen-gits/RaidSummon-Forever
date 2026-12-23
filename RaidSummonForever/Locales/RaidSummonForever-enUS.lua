@@ -78,7 +78,7 @@ L["OptionFlashwindowEnabled"] = "|cff9482c9RaidSummon:|r Option flash window |cf
 L["OptionFlashwindowDisabled"] = "|cff9482c9RaidSummon:|r Option flash window |cffff0000disabled|r"
 L["OptionHelpPrint"] = [[
 |cff9482c9RaidSummon usage:|r
-/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | whisper | zone | kwlist | kwadd | kwremove }
+/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | skin | whisper | zone | kwlist | kwadd | kwremove }
  - |cff9482c9clear|r: Clears the summoning list.
  - |cff9482c9config|r: Opens the configuration menu.
  - |cff9482c9help|r: Shows a list of supported options.
@@ -90,11 +90,20 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9whisper|r: Enable whispering to the summoned target.
  - |cff9482c9raidmsg|r: Enable the announcment in raid chat.
  - |cff9482c9zone|r: Enable zone mentioning in announcements.
+ - |cff9482c9skin|r: Chooses the window style: legacy or board.
  - |cff9482c9kwlist|r: Lists all active summoning keywords.
  - |cff9482c9kwadd|r: Adds a summoning keyword.
  - |cff9482c9kwremove|r: Removes a summoning keyword.
-You can drag the window by its title bar.
+You can drag the raid board by its title bar, and the legacy window with Shift held.
 ]]
+L["OptionSkinName"] = "Window style"
+L["OptionSkinDesc"] = "Legacy: RaidSummon 5.4.0's plain list of waiting players. Raid board: waiting players, other zones and the rest of the raid."
+L["SkinLegacy"] = "Legacy"
+L["SkinBoard"] = "Raid board"
+L["SkinChanged"] = function(X)
+	return '|cff9482c9RaidSummon:|r Window style: ' .. X
+end
+L["SkinUnknown"] = "|cff9482c9RaidSummon:|r Unknown window style. Use legacy or board."
 L["OptionListEmpty"] = "|cff9482c9RaidSummon:|r List is empty"
 L["OptionList"] = "|cff9482c9RaidSummon:|r Raid members that requested a summon:"
 L["OptionClear"] = "|cff9482c9RaidSummon:|r Cleared the summon list"
