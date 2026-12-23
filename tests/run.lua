@@ -711,7 +711,7 @@ test("the TOC targets Forever, names its saved variables and lists existing file
 	local toc = readAll("RaidSummonForever/RaidSummonForever.toc")
 	eq(toc:match("## Interface: (%d+)"), "16001", "interface")
 	eq(toc:match("## SavedVariables: (%S+)"), "RaidSummonForeverDB", "saved variables")
-	eq(toc:match("## Version: (%S+)"), "1.2.0", "version")
+	eq(toc:match("## Version: (%S+)"), "1.2.1", "version")
 	local count = 0
 	for line in toc:gmatch("[^\r\n]+") do
 		if not line:match("^#") and line:match("%S") then
