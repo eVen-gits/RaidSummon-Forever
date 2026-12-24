@@ -19,9 +19,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.1
       - name: Run tests
         run: lua5.1 tests/run.lua
-      # Attaches RaidSummonForever-<tag>.zip to the GitHub release for the tag.
+      # Attaches RaidSummonForever-<tag>.zip to the GitHub release for the tag,
+      # and uploads it to the CurseForge project named by X-Curse-Project-ID in the TOC.
       - uses: BigWigsMods/packager@v2
         with:
           args: -p 0 -w 0 -a 0 -n "{package-name}-{project-version}"
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}

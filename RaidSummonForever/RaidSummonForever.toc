@@ -9,6 +9,7 @@
 ## OptionalDeps: Ace3, EllesmereUI
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/eVen-gits/RaidSummon-Forever
+## X-Curse-Project-ID: 1896741
 
 #@no-lib-strip@
 Embeds.xml
