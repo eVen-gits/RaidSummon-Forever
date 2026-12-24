@@ -76,7 +76,8 @@ lua5.1 tests/run.lua
 ```
 
 Tagging a commit `vX.Y.Z` runs `.github/workflows/release.yml`, which attaches
-`RaidSummonForever-vX.Y.Z.zip` to the GitHub release.
+`RaidSummonForever-vX.Y.Z.zip` to the GitHub release and uploads it to
+[CurseForge](https://www.curseforge.com/wow/addons/raidsummon-forever).
 
 ## Bugs
 
