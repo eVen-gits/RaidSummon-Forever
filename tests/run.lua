@@ -500,6 +500,15 @@ for _, keyDown in ipairs({ true, false }) do
 		eq(env.RS.list[1], "Zeus", "still listed")
 	end)
 
+	test("ctrl-left-click asks for the removal once across both phases, " .. setting, function()
+		local env, row = boardRow()
+		env.state.ctrl = true
+		for _, down in ipairs({ true, false }) do env.click(row, "LeftButton", down) end
+		local n = 0
+		for _, m in ipairs(env.comm) do if m[1] == "RSRMM" then n = n + 1 end end
+		eq(n, 1, "removal requests")
+	end)
+
 	test("a refused left click casts nothing and announces nothing, " .. setting, function()
 		local env, row = boardRow({ mana = 100 })
 		eq(env.click(row, "LeftButton", true), nil, "down")
