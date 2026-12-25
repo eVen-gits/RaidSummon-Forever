@@ -11,7 +11,6 @@ local HERE_LINES = 4
 -- the click tip's two 11 px lines and the gap above them
 local CLICK_TIP_H = 32
 local SOUL_SHARD_ITEM = 6265
--- Ritual of Summoning
 local RITUAL_OF_SUMMONING_ID = 698
 
 local ACCENT = { 0.863, 0.655, 0.498 }   -- #DCA77F
@@ -94,8 +93,8 @@ end
 local function makeWaitingRow(board, i)
 	local row = CreateFrame("Button", nil, board, "SecureActionButtonTemplate")
 	row:SetSize(210, ROW_H)
-	-- Both phases: Blizzard's handler acts on the one the key-down CVar picks,
-	-- and PreClick runs on the same one (RS.ActsOnPhase).
+	-- Both phases are registered because the key-down CVar picks which one
+	-- Blizzard's handler acts on; PreClick acts only on that one (RS.ActsOnPhase).
 	row:RegisterForClicks("AnyDown", "AnyUp")
 	row.hover = solid(row, "HIGHLIGHT", 1, 1, 1, 0.06)
 	row.hover:SetAllPoints()

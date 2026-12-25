@@ -20,8 +20,8 @@ end
 local function makeRow(frame, i)
 	local row = CreateFrame("Button", nil, frame, "SecureActionButtonTemplate")
 	row:SetSize(ROW_W, ROW_H)
-	-- Both phases: Blizzard's handler acts on the one the key-down CVar picks,
-	-- and PreClick runs on the same one (RS.ActsOnPhase).
+	-- Both phases are registered because the key-down CVar picks which one
+	-- Blizzard's handler acts on; PreClick acts only on that one (RS.ActsOnPhase).
 	row:RegisterForClicks("AnyDown", "AnyUp")
 	row.hl = row:CreateTexture(nil, "HIGHLIGHT")
 	row.hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")

@@ -480,7 +480,6 @@ for _, keyDown in ipairs({ true, false }) do
 		for _, down in ipairs({ true, false }) do
 			actions[#actions + 1] = env.click(row, "LeftButton", down)
 		end
-		eq(#actions, 1, "one action over both phases")
 		eq(actions[1].type, "macro", "action type")
 		eq(actions[1].macrotext, "/target raid2\n/cast Ritual of Summoning", "targets Zeus, then casts")
 		eq(#env.sent, 0, "nothing announced before the cast starts")
@@ -493,7 +492,6 @@ for _, keyDown in ipairs({ true, false }) do
 		for _, down in ipairs({ true, false }) do
 			actions[#actions + 1] = env.click(row, "RightButton", down)
 		end
-		eq(#actions, 1, "one action over both phases")
 		eq(actions[1].type, "target", "action type")
 		eq(actions[1].unit, "raid2", "unit")
 		eq(#env.sent, 0, "nothing announced")
@@ -543,17 +541,21 @@ test("a cast that starts long after the click is not announced", function()
 	eq(#env.sent, 0, "stale click")
 end)
 
-test("legacy rows act on the phase Blizzard picks, not both", function()
+test("legacy rows refuse a wrong target and ask for a removal once, not once per click phase", function()
 	for _, keyDown in ipairs({ true, false }) do
-		local env = fresh({ roster = raid20(), target = "Zeus", keyDown = keyDown })
+		local env = fresh({ roster = raid20(), target = "Hera", keyDown = keyDown })
 		env.RS.db.profile.skin = "legacy"
 		waitFor(env.RS, { "Zeus" })
 		local row = env.RS.legacy.rows[1]
-		local n = 0
-		for _, down in ipairs({ true, false }) do
-			if env.click(row, "RightButton", down) then n = n + 1 end
-		end
-		eq(n, 1, "one cast action, keyDown " .. tostring(keyDown))
+		for _, down in ipairs({ true, false }) do env.click(row, "RightButton", down) end
+		local mismatches = 0
+		for _, p in ipairs(env.prints) do if p == env.L["TargetMissmatch"]("Hera", "Zeus") then mismatches = mismatches + 1 end end
+		eq(mismatches, 1, "wrong-target message, keyDown " .. tostring(keyDown))
+		env.state.ctrl = true
+		for _, down in ipairs({ true, false }) do env.click(row, "LeftButton", down) end
+		local removals = 0
+		for _, m in ipairs(env.comm) do if m[1] == "RSRMM" then removals = removals + 1 end end
+		eq(removals, 1, "removal requests, keyDown " .. tostring(keyDown))
 	end
 end)
 

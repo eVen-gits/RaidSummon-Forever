@@ -530,7 +530,8 @@ end
 -- Summoning -------------------------------------------------------------------
 
 -- Checks run before the Ritual of Summoning is cast. Returns true when the
--- cast should go ahead; announces and syncs the removal when it does.
+-- cast should go ahead and remembers whom it is for; SummonCastStarted
+-- announces and syncs the removal once the cast starts.
 function RS:PrepareSummon(name, unitIsExplicit, unit)
 	if InCombatLockdown() then
 		print(L["Lockdown"])

@@ -10,7 +10,7 @@ the dated statement of changes the licence asks for (section 5a).
   Summoning in one secure click, so the summon always goes to the player on the
   row. Right-click only targets. Both work whatever the game's key-down setting.
 - The summon announcement and the removal from the list now wait until the cast
-  starts. A cast that fails announces nothing and keeps the player listed.
+  starts. A cast that cannot start announces nothing and keeps the player listed.
 - The raid frame menu's Add Player and Remove Player entries appear only in a raid
   and send the player's full name, including the surname.
 - Added `/raidsummon show`, which shows the summoning window and keeps it open.
