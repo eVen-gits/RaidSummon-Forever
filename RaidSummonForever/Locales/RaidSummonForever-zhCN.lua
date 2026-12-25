@@ -74,7 +74,7 @@ L["OptionFlashwindowEnabled"] = "|cff9482c9RaidSummon:|r 窗口闪烁 |cff00ff00
 L["OptionFlashwindowDisabled"] = "|cff9482c9RaidSummon:|r 窗口闪烁 |cffff0000disabled|r"
 L["OptionHelpPrint"] = [[
 |cff9482c9RaidSummon 命令:|r
-/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | whisper | zone | kwlist | kwadd | kwremove }
+/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | show | whisper | zone | kwlist | kwadd | kwremove }
  - |cff9482c9clear|r: 清除召唤列表。
  - |cff9482c9config|r: 打开设置窗口。
  - |cff9482c9help|r: 显示可用的设置选项。
@@ -83,6 +83,7 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9addall|r: 将团队中不在当前区域的玩家全部添加到召唤列表中。
  - |cff9482c9remove|r: 将玩家从召唤列表中移除（名字必须完全一致）。
  - |cff9482c9toggle|r: 打开/关闭召唤列表。
+ - |cff9482c9show|r: 显示召唤列表。
  - |cff9482c9whisper|r: 使用密语通知被召唤玩家。
  - |cff9482c9zone|r: 在通知中启用区域及次级区域。
  - |cff9482c9kwlist|r: 列出正在使用的召唤请求关键字。

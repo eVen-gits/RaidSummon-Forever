@@ -44,6 +44,9 @@ L["OptionClearName"] = "Clear"
 L["OptionClearDesc"] = "Clears the summoning list."
 L["OptionToggleName"] = "Toggle"
 L["OptionToggleDesc"] = "Toggles the visiblity of the summoning frame."
+L["OptionShowName"] = "Show"
+L["OptionShowDesc"] = "Shows the summoning frame and keeps it open."
+L["MenuNoMatch"] = "|cff9482c9RaidSummon:|r Could not match that player to a raid member."
 L["OptionAddName"] = "Add Player"
 L["OptionAddDesc"] = "Adds a player to the summoning frame (case sensitive)."
 L["OptionRemoveName"] = "Remove Player"
@@ -78,7 +81,7 @@ L["OptionFlashwindowEnabled"] = "|cff9482c9RaidSummon:|r Option flash window |cf
 L["OptionFlashwindowDisabled"] = "|cff9482c9RaidSummon:|r Option flash window |cffff0000disabled|r"
 L["OptionHelpPrint"] = [[
 |cff9482c9RaidSummon usage:|r
-/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | skin | whisper | zone | kwlist | kwadd | kwremove }
+/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | show | skin | whisper | zone | kwlist | kwadd | kwremove }
  - |cff9482c9clear|r: Clears the summoning list.
  - |cff9482c9config|r: Opens the configuration menu.
  - |cff9482c9help|r: Shows a list of supported options.
@@ -87,6 +90,7 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9addall|r: Add all players not in the current zone to the summoning frame.
  - |cff9482c9remove|r: Removes a player from the summoning frame (case sensitive).
  - |cff9482c9toggle|r: Toggles the visiblity of the summoning frame.
+ - |cff9482c9show|r: Shows the summoning frame.
  - |cff9482c9whisper|r: Enable whispering to the summoned target.
  - |cff9482c9raidmsg|r: Enable the announcment in raid chat.
  - |cff9482c9zone|r: Enable zone mentioning in announcements.
@@ -156,7 +160,7 @@ L["BoardEmpty"] = "Nobody is waiting"
 L["BoardClickTip"] = "Left: summon \194\183 Right: target\nAlt or Ctrl: remove"
 L["BoardAddTip"] = "Add to the summon list"
 L["BoardRemoveTip"] = "Alt-click or Ctrl-click: remove from the list (synced)"
-L["BoardTargetTip"] = "Left-click: cast Ritual of Summoning. Right-click: target."
+L["BoardTargetTip"] = "Left-click: target and cast Ritual of Summoning. Right-click: target."
 L["BoardShards"] = "Soul Shards"
 L["BoardMana"] = "Mana"
 L["LockdownHeld"] = "|cffDCA77FRaidSummon Forever:|r Chat is locked down. Your change shows here now and syncs to other warlocks when the lockdown ends"

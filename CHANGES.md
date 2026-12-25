@@ -4,6 +4,19 @@ RaidSummon Forever is a modified version of RaidSummon 5.4.0 by Tyche-Wild Growt
 (isitLoVe), licensed under the GNU General Public License v3.0. These notes are
 the dated statement of changes the licence asks for (section 5a).
 
+## 1.4.0 (2026-12-25)
+
+- The raid board's left-click now targets the row's player and casts Ritual of
+  Summoning in one secure click, so the summon always goes to the player on the
+  row. Right-click only targets. Both work whatever the game's key-down setting.
+- The summon announcement and the removal from the list now wait until the cast
+  starts. A cast that cannot start announces nothing and keeps the player listed.
+- The raid frame menu's Add Player and Remove Player entries appear only in a raid
+  and send the player's full name, including the surname.
+- Added `/raidsummon show`, which shows the summoning window and keeps it open.
+- The legacy window's clicks work whatever the game's key-down setting; its
+  right-click still checks that the target is the player on the row.
+
 ## 1.3.0 (2026-12-23)
 
 - The raid board's waiting rows no longer have a Summon button. Left-click a row

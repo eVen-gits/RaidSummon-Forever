@@ -80,6 +80,13 @@ local options = {
 					func = "ExecuteToggle",
 					order = 21,
 				},
+				show = {
+					type = "execute",
+					name = L["OptionShowName"],
+					desc = L["OptionShowDesc"],
+					func = "ExecuteShow",
+					order = 21.5,
+				},
 				list = {
 					type = "execute",
 					name = L["OptionListName"],
@@ -275,17 +282,22 @@ function RS:OnEnable()
 	-- a role change reorders the waiting list
 	self:RegisterEvent("PLAYER_ROLES_ASSIGNED", "UpdateList")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
+	self:RegisterEvent("UNIT_SPELLCAST_START", "SummonCastStarted")
+	self:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", "SummonCastStarted")
 	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", "FlushOutbox")
 	for _, event in ipairs({ "CHAT_MSG_RAID", "CHAT_MSG_PARTY", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER" }) do
 		self:RegisterEvent(event, "msgParser")
 	end
 
 	-- Raid frame menu entries
+	-- The callback runs on every menu open; the entries only work in a raid
+	-- because the sync goes to RAID and only roster names are accepted.
 	local function addEntries(ownerRegion, rootDescription, contextData)
+		if not IsInRaid() then return end
 		rootDescription:CreateDivider()
 		rootDescription:CreateTitle(L["RaidSummonTitle"])
-		rootDescription:CreateButton(L["OptionAddName"], function() RS:SetOptionAdd(nil, contextData.name) end)
-		rootDescription:CreateButton(L["OptionRemoveName"], function() RS:SetOptionRemove(nil, contextData.name) end)
+		rootDescription:CreateButton(L["OptionAddName"], function() RS:MenuAction(contextData, "SetOptionAdd") end)
+		rootDescription:CreateButton(L["OptionRemoveName"], function() RS:MenuAction(contextData, "SetOptionRemove") end)
 	end
 	Menu.ModifyMenu("MENU_UNIT_RAID_PLAYER", addEntries)
 	Menu.ModifyMenu("MENU_UNIT_SELF", addEntries)
@@ -408,6 +420,41 @@ local function inRoster(roster, name)
 	return false
 end
 
+-- The roster name of the unit a menu was opened on. contextData.name is only
+-- the first name; Forever puts the surname in contextData.surname, and the
+-- roster holds the full name. The unit's raid slot is authoritative when known.
+function RS:MenuRosterName(contextData)
+	local roster = self:getRaidMembers()
+	if not roster then return nil end
+	local unit = contextData.unit
+	if type(unit) == "string" and not issecretvalue(unit) then
+		local i = tonumber(unit:match("^raid(%d+)$"))
+		if not i then
+			for n = 1, GetNumGroupMembers() do
+				local same = UnitIsUnit(unit, "raid" .. n)
+				if not issecretvalue(same) and same then i = n break end
+			end
+		end
+		if i and roster[i] then return roster[i].rName end
+	end
+	local first, surname = contextData.name, contextData.surname
+	if type(first) ~= "string" or issecretvalue(first) then return nil end
+	if type(surname) == "string" and not issecretvalue(surname) and surname ~= "" and inRoster(roster, first .. " " .. surname) then
+		return first .. " " .. surname
+	end
+	if inRoster(roster, first) then return first end
+	return nil
+end
+
+function RS:MenuAction(contextData, method)
+	local name = self:MenuRosterName(contextData)
+	if not name then
+		print(L["MenuNoMatch"])
+		return
+	end
+	self[method](self, nil, name)
+end
+
 function RS:AddToList(name)
 	if hasValue(self.list, name) then return false end
 	table.insert(self.list, name)
@@ -483,7 +530,8 @@ end
 -- Summoning -------------------------------------------------------------------
 
 -- Checks run before the Ritual of Summoning is cast. Returns true when the
--- cast should go ahead; announces and syncs the removal when it does.
+-- cast should go ahead and remembers whom it is for; SummonCastStarted
+-- announces and syncs the removal once the cast starts.
 function RS:PrepareSummon(name, unitIsExplicit, unit)
 	if InCombatLockdown() then
 		print(L["Lockdown"])
@@ -495,9 +543,10 @@ function RS:PrepareSummon(name, unitIsExplicit, unit)
 		print(L["noRaid"])
 		return false
 	end
-	-- Both casts go to the row's raid unit. A legacy row's right-click keeps the
-	-- original addon's rule that the current target must be the player on the row;
-	-- a raid board row's left-click skips it.
+	-- The ritual has no unit target: it summons whoever is selected. A raid board
+	-- row targets its unit inside the same secure click, so it skips the check; a
+	-- legacy row's right-click keeps the rule that the current target must be the
+	-- player on the row.
 	if not unitIsExplicit then
 		local targetname = UnitName("target")
 		if targetname == nil then return false end
@@ -513,11 +562,33 @@ function RS:PrepareSummon(name, unitIsExplicit, unit)
 		print(L["NotEnoughMana"])
 		return false
 	end
-	self:sendChatMsg(name)
-	if hasValue(self.list, name) then
-		self:Send(COMM_PREFIX_REMOVE, name, "RAID")
-	end
+	-- The cast may still fail (range, line of sight, no target); announce and
+	-- remove only when UNIT_SPELLCAST_START says it began.
+	self.pendingSummon = { name = name, at = GetTime() }
 	return true
+end
+
+local RITUAL_OF_SUMMONING_ID = 698
+local PENDING_SUMMON_SECONDS = 3
+
+function RS:SummonCastStarted(_, unit, _, spellID)
+	if unit ~= "player" or issecretvalue(spellID) or spellID ~= RITUAL_OF_SUMMONING_ID then return end
+	local pending = self.pendingSummon
+	if not pending then return end
+	self.pendingSummon = nil
+	if GetTime() - pending.at > PENDING_SUMMON_SECONDS then return end
+	self:sendChatMsg(pending.name)
+	if hasValue(self.list, pending.name) then
+		self:Send(COMM_PREFIX_REMOVE, pending.name, "RAID")
+	end
+end
+
+-- Whether Blizzard's secure handler acts on this phase of a click. A button
+-- registered for both phases is dispatched on one of them, set by the key-down
+-- CVar; acting in PreClick on the other phase would announce a cast that never fires.
+function RS.ActsOnPhase(row, down)
+	local onDown = SecureActionButton_ShouldUseOnKeyDown and SecureActionButton_ShouldUseOnKeyDown(row) or false
+	return (down and true or false) == (onDown and true or false)
 end
 
 function RS:RequestRemoval(name)
@@ -760,6 +831,16 @@ function RS:ExecuteToggle()
 		self:UpdateList()
 		self:ShowWindow()
 	end
+end
+
+function RS:ExecuteShow()
+	if InCombatLockdown() then
+		print(L["Lockdown"])
+		return
+	end
+	self.pinned = true
+	self:UpdateList()
+	self:ShowWindow()
 end
 
 function RS:SetOptionAdd(info, input)

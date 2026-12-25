@@ -13,6 +13,7 @@ local function newFrame(name)
 		if k == "Hide" then return function(self) self._shown = false end end
 		if k == "IsShown" or k == "IsVisible" then return function(self) return self._shown end end
 		if k == "SetShown" then return function(self, v) self._shown = v and true or false end end
+		if k == "RegisterForClicks" then return function(self, ...) self._clicks = { ... } end end
 		if k == "SetScript" then return function(self, s, fn) self._scripts[s] = fn end end
 		if k == "SetTextColor" or k == "SetColorTexture" then return function(self, ...) self._color = { ... } end end
 		if k == "SetBlendMode" then return function(self, m) self._blend = m end end
@@ -43,7 +44,7 @@ function M.new(opts)
 		state = {
 			roster = opts.roster or {}, zone = opts.zone or "Wyrmbog", subzone = opts.subzone or "",
 			class = opts.class or "WARLOCK", mana = opts.mana or 2450, target = opts.target, targetSurname = opts.targetSurname,
-			combat = false, lockdown = false, time = 100, inRaid = true, ctrl = false, alt = false, shift = false,
+			keyDown = opts.keyDown ~= false, combat = false, lockdown = false, time = 100, inRaid = true, ctrl = false, alt = false, shift = false,
 		},
 		secret = {},
 	}
@@ -84,6 +85,10 @@ function M.new(opts)
 		local full = S.target .. (S.targetSurname and (" " .. S.targetSurname) or "")
 		return m.name == full or m.name == S.target
 	end
+	-- Blizzard's secure click handler acts on the key-down or the key-up phase
+	-- of a click depending on the ActionButtonUseKeyDown CVar.
+	G.SecureActionButton_ShouldUseOnKeyDown = function() return S.keyDown end
+	G.C_Spell = { GetSpellName = function(id) return id == 698 and "Ritual of Summoning" or nil end }
 	G.InCombatLockdown = function() return S.combat end
 	G.IsControlKeyDown = function() return S.ctrl end
 	G.IsAltKeyDown = function() return S.alt end
@@ -164,6 +169,22 @@ function M.new(opts)
 		local due = env.timers
 		env.timers = {}
 		for _, t in ipairs(due) do env.RS[t[1]](env.RS, t[3]) end
+	end
+	-- Dispatches one phase of a click the way Blizzard's secure handler does: the
+	-- row is only clicked when registered for that phase, PreClick runs, then the
+	-- action fires only on the phase the key-down setting picks. Returns the
+	-- action taken, as {type=, unit=, macrotext=} or nil.
+	env.click = function(row, button, down)
+		local wanted = down and "AnyDown" or "AnyUp"
+		local registered = false
+		for _, c in ipairs(row._clicks or {}) do if c == wanted then registered = true end end
+		if not registered then return nil end
+		if row._scripts.PreClick then row._scripts.PreClick(row, button, down) end
+		if (down and true or false) ~= (S.keyDown and true or false) then return nil end
+		local n = button == "LeftButton" and "1" or "2"
+		local t = row:GetAttribute("type" .. n)
+		if t == nil or t == "" then return nil end
+		return { type = t, unit = row:GetAttribute("unit"), macrotext = row:GetAttribute("macrotext" .. n), spell = row:GetAttribute("spell") }
 	end
 	env.L = locales["RaidSummonForever"]
 	return env

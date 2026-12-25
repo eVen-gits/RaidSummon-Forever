@@ -68,11 +68,12 @@ L["OptionZoneEnabled"] = "|cff9482c9RaidSummon:|r Option zone |cff00ff00enabled|
 L["OptionZoneDisabled"] = "|cff9482c9RaidSummon:|r Option zone |cffff0000disabled|r"
 L["OptionHelpPrint"] = [[
 |cff9482c9RaidSummon usage:|r
-/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | whisper | zone | kwlist | kwadd | kwremove }
+/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | show | whisper | zone | kwlist | kwadd | kwremove }
  - | cff9482c9clear | r: efface la liste d'invocation.
  - | cff9482c9config | r: ouvre le menu de configuration.
  - | cff9482c9help | r: affiche une liste des options prises en charge.
  - | cff9482c9list | r: affiche une liste des joueurs qui ont demandé une invocation.
+ - |cff9482c9show|r: Affiche le cadre d'invocation.
  - | cff9482c9add | r: ajoute un lecteur au cadre d'invocation (sensible à la casse).
  - | cff9482c9addall | r: ajoute tous les joueurs ne se trouvant pas dans la zone actuelle au cadre d'invocation.
  - | cff9482c9remove | r: supprime un joueur du cadre d'invocation (sensible à la casse).

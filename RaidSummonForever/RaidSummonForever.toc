@@ -3,7 +3,7 @@
 ## Notes: Helps Warlocks managing summoning. Based on RaidSummon by Tyche-Wild Growth (isitLoVe), modified for WoW Forever.
 ## Notes-deDE: Hilft Hexenmeister beim Beschwören. Basiert auf RaidSummon von Tyche-Wild Growth (isitLoVe), für WoW Forever angepasst.
 ## Notes-esES: Ayuda a los Brujos a invocar. Basado en RaidSummon de Tyche-Wild Growth (isitLoVe), adaptado para WoW Forever.
-## Version: 1.3.0
+## Version: 1.4.0
 ## Author: |cff9482c9Tyche-Wild Growth|r (original), eVen-gits (Forever port)
 ## SavedVariables: RaidSummonForeverDB
 ## OptionalDeps: Ace3, EllesmereUI

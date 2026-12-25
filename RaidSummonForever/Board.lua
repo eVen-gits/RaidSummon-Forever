@@ -11,8 +11,7 @@ local HERE_LINES = 4
 -- the click tip's two 11 px lines and the gap above them
 local CLICK_TIP_H = 32
 local SOUL_SHARD_ITEM = 6265
--- Ritual of Summoning, cast by ID so it works in every game language
-local RITUAL_OF_SUMMONING = "698"
+local RITUAL_OF_SUMMONING_ID = 698
 
 local ACCENT = { 0.863, 0.655, 0.498 }   -- #DCA77F
 local PANEL = { 0.067, 0.067, 0.067 }    -- #111111
@@ -57,7 +56,8 @@ end
 -- Ctrl+left-click removes.
 -- The click handlers set the secure "type" attribute so a failed check cancels
 -- the cast; that is allowed because summoning is refused in combat anyway.
-function RS:RowPreClick(row, button)
+function RS:RowPreClick(row, button, down)
+	if not RS.ActsOnPhase(row, down) then return end
 	if button == "LeftButton" and IsControlKeyDown() then
 		self:RequestRemoval(row.playerName)
 	elseif button == "RightButton" then
@@ -66,29 +66,36 @@ function RS:RowPreClick(row, button)
 	end
 end
 
--- Raid board rows: left-click casts on the row's raid unit without the legacy
--- target check, right-click targets, Alt or Ctrl+left-click removes. The
--- unmodified "type1" attribute does not fire on a modified click, so a removal
--- never casts.
-function RS:BoardRowPreClick(row, button)
-	if button ~= "LeftButton" then return end
+-- The ritual has no unit target, so it summons whoever is selected. A board
+-- row's left click is one secure macro that selects the row's raid unit and then
+-- casts, so the summoned player is always the one on the row.
+function RS.SummonMacro(raidIndex)
+	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(RITUAL_OF_SUMMONING_ID)
+	if not name or issecretvalue(name) then name = "Ritual of Summoning" end
+	return "/target raid" .. raidIndex .. "\n/cast " .. name
+end
+
+-- Raid board rows: left-click targets and casts on the row's raid unit,
+-- right-click only targets, Alt or Ctrl+left-click removes. The unmodified
+-- "type1" attribute does not fire on a modified click, so a removal never casts.
+-- Right-click needs no handler: "type2" is a plain target action.
+function RS:BoardRowPreClick(row, button, down)
+	if button ~= "LeftButton" or not RS.ActsOnPhase(row, down) then return end
 	if IsAltKeyDown() or IsControlKeyDown() then
 		self:RequestRemoval(row.playerName)
 	elseif InCombatLockdown() then
 		self:PrepareSummon(row.playerName, true)
 	else
-		row:SetAttribute("type1", self:PrepareSummon(row.playerName, true) and "spell" or "")
+		row:SetAttribute("type1", self:PrepareSummon(row.playerName, true) and "macro" or "")
 	end
 end
 
 local function makeWaitingRow(board, i)
 	local row = CreateFrame("Button", nil, board, "SecureActionButtonTemplate")
 	row:SetSize(210, ROW_H)
-	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	-- Forever fires secure actions on key-down by default, but these buttons
-	-- register up-clicks and PreClick runs on those; without this the target and
-	-- cast never fire while the announcement still goes out.
-	row:SetAttribute("useOnKeyDown", false)
+	-- Both phases are registered because the key-down CVar picks which one
+	-- Blizzard's handler acts on; PreClick acts only on that one (RS.ActsOnPhase).
+	row:RegisterForClicks("AnyDown", "AnyUp")
 	row.hover = solid(row, "HIGHLIGHT", 1, 1, 1, 0.06)
 	row.hover:SetAllPoints()
 	row.bar = solid(row, "ARTWORK", 1, 1, 1, 1)
@@ -101,7 +108,7 @@ local function makeWaitingRow(board, i)
 	row.wait = text(row, 11, DIM[1], DIM[2], DIM[3], "RIGHT")
 	row.wait:SetPoint("LEFT", 94, 0)
 	row.wait:SetWidth(38)
-	row:SetScript("PreClick", function(self, button) RS:BoardRowPreClick(self, button) end)
+	row:SetScript("PreClick", function(self, button, down) RS:BoardRowPreClick(self, button, down) end)
 	row:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(self.playerName or "")
@@ -338,10 +345,10 @@ function RS:RenderBoard(model)
 			row.name:SetTextColor(r, g, b)
 			row.bar:SetColorTexture(r, g, b, 1)
 			row.wait:SetText(RS.FormatWait(w.waited or 0))
-			row:SetAttribute("type1", "spell")
+			row:SetAttribute("type1", "macro")
+			row:SetAttribute("macrotext1", RS.SummonMacro(w.index))
 			row:SetAttribute("unit", "raid" .. w.index)
 			row:SetAttribute("type2", "target")
-			row:SetAttribute("spell", RITUAL_OF_SUMMONING)
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", board, "TOPLEFT", 10, -56 - (i - 1) * ROW_H)
 			row:Show()
