@@ -140,6 +140,8 @@ test("summoning announces by whisper and raid with zone and subzone through C_Ch
 	local env = fresh({ roster = raid20(), zone = "Orgrimmar", subzone = "Valley of Wisdom", target = "Zeus" })
 	env.RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	eq(env.RS:PrepareSummon("Zeus", false, "raid2"), true, "allowed")
+	eq(#env.sent, 0, "nothing announced before the cast starts")
+	env.RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
 	eq(#env.sent, 2, "messages")
 	eq(env.sent[1].chatType, "WHISPER", "whisper type")
 	eq(env.sent[1].target, "Zeus", "whisper target")
@@ -152,18 +154,22 @@ end)
 
 test("announcements without a subzone, or with zone mentions off", function()
 	local env = fresh({ roster = raid20(), zone = "Orgrimmar", target = "Zeus" })
-	env.RS:PrepareSummon("Zeus", false, "raid2")
+	local function summon()
+		env.RS:PrepareSummon("Zeus", false, "raid2")
+		env.RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	end
+	summon()
 	eq(env.sent[1].msg, "RaidSummon: Summoning you to Orgrimmar", "whisper")
 	eq(env.sent[2].msg, "RaidSummon: Summoning Zeus to Orgrimmar", "raid")
 	env.sent = {}
 	env.RS.db.profile.zone = false
-	env.RS:PrepareSummon("Zeus", false, "raid2")
+	summon()
 	eq(env.sent[1].msg, "RaidSummon: Summoning you", "whisper without zone")
 	eq(env.sent[2].msg, "RaidSummon: Summoning Zeus", "raid without zone")
 	env.sent = {}
 	env.RS.db.profile.whisper = false
 	env.RS.db.profile.raidmsg = false
-	env.RS:PrepareSummon("Zeus", false, "raid2")
+	summon()
 	eq(#env.sent, 0, "everything off")
 end)
 
@@ -269,10 +275,10 @@ test("a summon click in lockdown keeps the clicked row's unit until the click is
 	local row = RS.board.waitingRows[1]
 	eq(row:GetAttribute("unit"), "raid2", "Zeus first")
 	env.state.lockdown = true
-	RS:BoardRowPreClick(row, "LeftButton")
+	RS:BoardRowPreClick(row, "LeftButton", true)
 	eq(row:GetAttribute("unit"), "raid2", "row unit after left-click PreClick")
 	env.state.ctrl = true
-	RS:BoardRowPreClick(row, "LeftButton")
+	RS:BoardRowPreClick(row, "LeftButton", true)
 	eq(row:GetAttribute("unit"), "raid2", "row unit after ctrl-click")
 	env.runTimers()
 	eq(row:GetAttribute("unit"), "raid4", "next player once the click is over")
@@ -365,10 +371,10 @@ test("rows are drawn with secure target and cast attributes", function()
 	RS:UpdateList()
 	local row = env.G.RaidSummonForeverBoard and RS.board.waitingRows[1]
 	eq(row.playerName, "Zeus", "row name")
-	eq(row:GetAttribute("type1"), "spell", "left click")
+	eq(row:GetAttribute("type1"), "macro", "left click")
+	eq(row:GetAttribute("macrotext1"), "/target raid2\n/cast Ritual of Summoning", "left click macro")
 	eq(row:GetAttribute("unit"), "raid2", "unit")
 	eq(row:GetAttribute("type2"), "target", "right click")
-	eq(row:GetAttribute("spell"), "698", "spell id")
 	eq(row.wait:GetText(), "1:05", "wait text")
 	eq(RS.board:IsShown(), true, "board shown")
 	eq(RS.board.waitingRows[2]:IsShown(), false, "unused row hidden")
@@ -388,23 +394,23 @@ test("rows and attributes do not change in combat and are redrawn after it", fun
 	RS:PLAYER_REGEN_ENABLED()
 	eq(second.playerName, "Hera", "second row after combat")
 	eq(second:GetAttribute("unit"), "raid4", "unit after combat")
-	eq(second:GetAttribute("type1"), "spell", "type after combat")
+	eq(second:GetAttribute("type1"), "macro", "type after combat")
 end)
 
 -- Intent: the owner asked to drop the raid board's Summon button for a short
 -- tip, with left-click summoning, right-click targeting and Alt or Ctrl removing.
 
-test("a raid board left-click casts on the row's player without targeting, a failed check cancels it", function()
+test("a raid board left-click casts on the row's player, a failed check cancels it", function()
 	local env = fresh({ roster = raid20(), target = "Hera", mana = 299 })
 	local RS = env.RS
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	local row = RS.board.waitingRows[1]
-	RS:BoardRowPreClick(row, "LeftButton")
+	RS:BoardRowPreClick(row, "LeftButton", true)
 	eq(row:GetAttribute("type1"), "", "cancelled under 300 mana")
 	env.state.mana = 2450
-	RS:BoardRowPreClick(row, "LeftButton")
-	eq(row:GetAttribute("type1"), "spell", "allowed with someone else targeted")
-	eq(env.sent[1].msg, "RaidSummon: Summoning you to Wyrmbog", "announced to Zeus")
+	RS:BoardRowPreClick(row, "LeftButton", true)
+	eq(row:GetAttribute("type1"), "macro", "allowed with someone else targeted")
+	eq(#env.sent, 0, "nothing announced before the cast starts")
 end)
 
 test("a raid board right-click only targets and announces nothing", function()
@@ -412,7 +418,7 @@ test("a raid board right-click only targets and announces nothing", function()
 	local RS = env.RS
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	local row = RS.board.waitingRows[1]
-	RS:BoardRowPreClick(row, "RightButton")
+	RS:BoardRowPreClick(row, "RightButton", true)
 	eq(row:GetAttribute("type2"), "target", "right click")
 	eq(#env.sent, 0, "announcements")
 end)
@@ -423,7 +429,7 @@ test("alt- or ctrl-left-click on a raid board row asks everyone to remove the pl
 		local RS = env.RS
 		RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 		env.state[key] = true
-		RS:BoardRowPreClick(RS.board.waitingRows[1], "LeftButton")
+		RS:BoardRowPreClick(RS.board.waitingRows[1], "LeftButton", true)
 		eq(env.comm[#env.comm][1], "RSRMM", key .. " prefix")
 		eq(env.comm[#env.comm][2], "Zeus", key .. " payload")
 		eq(#env.sent, 0, key .. " announcements")
@@ -455,11 +461,156 @@ test("the window hides when the list empties unless it was opened by hand", func
 	eq(RS.board:IsShown(), true, "stays open")
 end)
 
-test("secure rows act on the up-click PreClick runs on", function()
-	local env = fresh()
-	for _, row in ipairs(env.RS.board.waitingRows) do
-		eq(row:GetAttribute("useOnKeyDown"), false, "row")
+-- Intent: the owner asked that left click target and summon in one secure
+-- click, and right click only target, whatever the key-down setting is.
+
+for _, keyDown in ipairs({ true, false }) do
+	local setting = keyDown and "key-down" or "key-up"
+	local function boardRow(opts)
+		opts = opts or {}
+		opts.roster, opts.keyDown = raid20(), keyDown
+		local env = fresh(opts)
+		env.RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+		return env, env.RS.board.waitingRows[1]
 	end
+
+	test("left click targets the row's player and casts in one secure action, " .. setting, function()
+		local env, row = boardRow({ target = "Hera" })
+		local actions = {}
+		for _, down in ipairs({ true, false }) do
+			actions[#actions + 1] = env.click(row, "LeftButton", down)
+		end
+		eq(#actions, 1, "one action over both phases")
+		eq(actions[1].type, "macro", "action type")
+		eq(actions[1].macrotext, "/target raid2\n/cast Ritual of Summoning", "targets Zeus, then casts")
+		eq(#env.sent, 0, "nothing announced before the cast starts")
+		eq(env.RS.list[1], "Zeus", "still listed before the cast starts")
+	end)
+
+	test("right click only targets the row's player, " .. setting, function()
+		local env, row = boardRow({ target = "Hera" })
+		local actions = {}
+		for _, down in ipairs({ true, false }) do
+			actions[#actions + 1] = env.click(row, "RightButton", down)
+		end
+		eq(#actions, 1, "one action over both phases")
+		eq(actions[1].type, "target", "action type")
+		eq(actions[1].unit, "raid2", "unit")
+		eq(#env.sent, 0, "nothing announced")
+		eq(env.RS.list[1], "Zeus", "still listed")
+	end)
+
+	test("a refused left click casts nothing and announces nothing, " .. setting, function()
+		local env, row = boardRow({ mana = 100 })
+		eq(env.click(row, "LeftButton", true), nil, "down")
+		eq(env.click(row, "LeftButton", false), nil, "up")
+		eq(#env.sent, 0, "nothing announced")
+	end)
+end
+
+test("the announcement and removal wait for the cast to start", function()
+	local env = fresh({ roster = raid20() })
+	local RS = env.RS
+	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+	RS:BoardRowPreClick(RS.board.waitingRows[1], "LeftButton", true)
+	RS:SummonCastStarted("UNIT_SPELLCAST_START", "party1", "guid", 698)
+	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 1459)
+	eq(#env.sent, 0, "other casts announce nothing")
+	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(#env.sent, 2, "whisper and raid message")
+	eq(env.sent[1].target, "Zeus", "whisper to the clicked row's player")
+	eq(env.comm[#env.comm][1], "RSRM", "removal synced")
+	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(#env.sent, 2, "one click announces once")
+end)
+
+test("a cast that starts long after the click is not announced", function()
+	local env = fresh({ roster = raid20() })
+	local RS = env.RS
+	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+	RS:BoardRowPreClick(RS.board.waitingRows[1], "LeftButton", true)
+	env.state.time = env.state.time + 10
+	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(#env.sent, 0, "stale click")
+end)
+
+test("legacy rows act on the phase Blizzard picks, not both", function()
+	for _, keyDown in ipairs({ true, false }) do
+		local env = fresh({ roster = raid20(), target = "Zeus", keyDown = keyDown })
+		env.RS.db.profile.skin = "legacy"
+		waitFor(env.RS, { "Zeus" })
+		local row = env.RS.legacy.rows[1]
+		local n = 0
+		for _, down in ipairs({ true, false }) do
+			if env.click(row, "RightButton", down) then n = n + 1 end
+		end
+		eq(n, 1, "one cast action, keyDown " .. tostring(keyDown))
+	end
+end)
+
+-- Intent: the owner asked for the unit menu's Add/Remove Player only in a raid,
+-- sending the full name; contextData is shaped as Blizzard's UnitPopupManager
+-- builds it, the first name in name and the surname in surname.
+
+local function openMenu(env, contextData)
+	local entries = {}
+	local desc = {
+		CreateDivider = function() end, CreateTitle = function() end,
+		CreateButton = function(_, label, fn) entries[label] = fn end,
+	}
+	env.events["menu:MENU_UNIT_RAID_PLAYER"](nil, desc, contextData)
+	return entries
+end
+
+test("the unit menu has no entries outside a raid", function()
+	local env = fresh({ roster = raid20() })
+	env.state.inRaid = false
+	local n = 0
+	for _ in pairs(openMenu(env, { name = "Zeus", unit = "raid2" })) do n = n + 1 end
+	eq(n, 0, "entries")
+end)
+
+test("the unit menu's Add and Remove send the roster's full name", function()
+	local roster = raid20()
+	roster[2].name = "Elroy Jenkins"
+	local env = fresh({ roster = roster })
+	local RS = env.RS
+	local e = openMenu(env, { name = "Elroy", surname = "Jenkins", unit = "raid2" })
+	e[env.L["OptionAddName"]]()
+	eq(env.comm[#env.comm][1], "RSADDM", "add prefix")
+	eq(env.comm[#env.comm][2], "Elroy Jenkins", "add payload")
+	e[env.L["OptionRemoveName"]]()
+	eq(env.comm[#env.comm][1], "RSRMM", "remove prefix")
+	eq(env.comm[#env.comm][2], "Elroy Jenkins", "remove payload")
+	-- without a unit the first name and surname are joined
+	e = openMenu(env, { name = "Elroy", surname = "Jenkins" })
+	e[env.L["OptionAddName"]]()
+	eq(env.comm[#env.comm][2], "Elroy Jenkins", "joined name")
+end)
+
+test("the unit menu says so when it cannot match the player to the raid", function()
+	local env = fresh({ roster = raid20() })
+	local before = #env.comm
+	openMenu(env, { name = "Stranger", surname = "Nobody" })[env.L["OptionAddName"]]()
+	eq(#env.comm, before, "nothing sent")
+	eq(env.prints[#env.prints], env.L["MenuNoMatch"], "message")
+end)
+
+-- Intent: the owner asked for a /raidsummon show command.
+
+test("the show command shows and pins the window, and is refused in combat", function()
+	local env = fresh({ roster = raid20() })
+	local RS = env.RS
+	eq(env.options.RaidSummonForever.args.commands.args.show.func, "ExecuteShow", "listed as a command")
+	eq(RS:IsWindowShown(), false, "hidden")
+	env.state.combat = true
+	RS:ExecuteShow()
+	eq(RS:IsWindowShown(), false, "refused in combat")
+	eq(env.prints[#env.prints], env.L["Lockdown"], "message")
+	env.state.combat = false
+	RS:ExecuteShow()
+	eq(RS:IsWindowShown(), true, "shown")
+	eq(RS.pinned, true, "pinned")
 end)
 
 -- Window styles ------------------------------------------------------------------
@@ -540,7 +691,6 @@ test("legacy rows carry the original click actions", function()
 	eq(row:GetAttribute("unit"), "raid2", "unit")
 	eq(row:GetAttribute("type2"), "spell", "right click")
 	eq(row:GetAttribute("spell"), "698", "spell id")
-	eq(row:GetAttribute("useOnKeyDown"), false, "up-click")
 	eq(RS.legacy.rows[2]:IsShown(), false, "unused row hidden")
 end)
 
@@ -550,13 +700,13 @@ test("legacy right-click casts only on the target match, ctrl-click removes", fu
 	RS.db.profile.skin = "legacy"
 	waitFor(RS, { "Zeus" })
 	local row = RS.legacy.rows[1]
-	RS:RowPreClick(row, "RightButton")
+	RS:RowPreClick(row, "RightButton", true)
 	eq(row:GetAttribute("type2"), "", "cancelled on mismatch")
 	env.state.target = "Zeus"
-	RS:RowPreClick(row, "RightButton")
+	RS:RowPreClick(row, "RightButton", true)
 	eq(row:GetAttribute("type2"), "spell", "allowed")
 	env.state.ctrl = true
-	RS:RowPreClick(row, "LeftButton")
+	RS:RowPreClick(row, "LeftButton", true)
 	eq(env.comm[#env.comm][1], "RSRMM", "removal prefix")
 	eq(env.comm[#env.comm][2], "Zeus", "removal payload")
 end)
@@ -570,10 +720,10 @@ test("legacy right-click casts on a target whose surname the game returns in the
 	RS.db.profile.skin = "legacy"
 	RS:OnCommReceived("RSADD", "Elroy Jenkins", "RAID", "Nyx")
 	local row = RS.legacy.rows[1]
-	RS:RowPreClick(row, "RightButton")
+	RS:RowPreClick(row, "RightButton", true)
 	eq(row:GetAttribute("type2"), "spell", "allowed")
 	env.state.target, env.state.targetSurname = "Hera", nil
-	RS:RowPreClick(row, "RightButton")
+	RS:RowPreClick(row, "RightButton", true)
 	eq(row:GetAttribute("type2"), "", "other target still cancelled")
 end)
 

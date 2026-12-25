@@ -26,16 +26,16 @@ The raid board shows:
 - **Waiting**: who asked and how long ago. Tanks are listed first,
   then warlocks, then healers, then everyone else, in the order they asked. Tanks and
   healers are the roles set in the raid; with no roles set, warlocks come first.
-  Left-click a row to cast Ritual of Summoning on that player directly, right-click to
-  target the player, Alt+left-click or Ctrl+left-click to remove the player from every
+  Left-click a row to target that player and cast Ritual of Summoning in one click, right-click to
+  only target the player, Alt+left-click or Ctrl+left-click to remove the player from every
   user's list. A short tip under the list names these clicks.
 - **Also away**: raid members in another zone. Click a row to add them to the list.
 - **Here**: everyone else in the raid.
 
 Summoning announces the player and zone by whisper and in raid chat (configurable)
 and removes the player from the list for everybody. Drag the raid board by its title bar, or the legacy window with Shift held.
-Commands: `/rs` or `/raidsummon` (`config`, `toggle`, `list`, `clear`, `add`, `addall`,
-`remove`, `skin`, `kwlist`, `kwadd`, `kwremove`). The raid frame menu has Add and Remove entries.
+Commands: `/rs` or `/raidsummon` (`config`, `toggle`, `show`, `list`, `clear`, `add`, `addall`,
+`remove`, `skin`, `kwlist`, `kwadd`, `kwremove`). In a raid, the raid frame menu has Add and Remove entries.
 
 ## Window styles
 

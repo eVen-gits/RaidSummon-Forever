@@ -74,7 +74,7 @@ L["OptionFlashwindowEnabled"] = "|cff9482c9RaidSummon:|r Opción de iluminar la 
 L["OptionFlashwindowDisabled"] = "|cff9482c9RaidSummon:|r Opción de iluminar la ventana |cffff0000desactivada|r"
 L["OptionHelpPrint"] = [[
 |cff9482c9RaidSummon usage:|r
-/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | whisper | zone | kwlist | kwadd | kwremove }
+/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | show | whisper | zone | kwlist | kwadd | kwremove }
  - |cff9482c9clear|r: Limpia la lista de invocación.
  - |cff9482c9config|r: Abre el menú de configuración.
  - |cff9482c9help|r: Muestra una lista de opciones soportadas.
@@ -83,6 +83,7 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9addall|r: Añade todos los jugadores que no estén en la zona actual.
  - |cff9482c9remove|r: Elimina un jugador de la lista de invocación (sensible a signos).
  - |cff9482c9toggle|r: Habilita la visibilidad de la lista de invocación.
+ - |cff9482c9show|r: Muestra la lista de invocación.
  - |cff9482c9whisper|r: Activa susurros al objetivo invocado.
  - |cff9482c9zone|r: Activa la mención de zona en los anuncios.
  - |cff9482c9kwlist|r: Listado de todas las palabras clave para invocaciones.

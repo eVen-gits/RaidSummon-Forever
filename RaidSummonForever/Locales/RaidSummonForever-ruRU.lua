@@ -41,13 +41,14 @@ L["OptionZoneEnabled"] = "|cff9482c9RaidSummon:|r Настройки локац�
 L["OptionZoneDisabled"] = "|cff9482c9RaidSummon:|r Настройки локации |cffff0000отключено|r"
 L["OptionHelpPrint"] = [[
 |cff9482c9RaidSummon использование:|r
-/rs or /raidsummon { clear | config | help | list | add | toggle | whisper | zone }
+/rs or /raidsummon { clear | config | help | list | add | toggle | show | whisper | zone }
  - |cff9482c9clear|r: Очищает список призыва.
  - |cff9482c9config|r: Открывает меню конфигурации.
  - |cff9482c9help|r: Показывает список поддерживаемых опций.
  - |cff9482c9list|r: Показывает список участников рейда, которые запросили призыв.
  - |cff9482c9add|r: Manually adds a raid member to the summoning frame.
  - |cff9482c9toggle|r: Переключает видимость окна призыва.
+ - |cff9482c9show|r: Показывает окно призыва.
  - |cff9482c9whisper|r: Разрешить шептать выбранной цели.
  - |cff9482c9zone|r: Включить упоминание локации в объявлениях.
 ]]

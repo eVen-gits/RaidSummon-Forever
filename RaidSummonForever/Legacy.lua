@@ -20,10 +20,9 @@ end
 local function makeRow(frame, i)
 	local row = CreateFrame("Button", nil, frame, "SecureActionButtonTemplate")
 	row:SetSize(ROW_W, ROW_H)
-	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	-- Forever fires secure actions on key-down by default, but PreClick runs on
-	-- the up-click; without this the target and cast never fire.
-	row:SetAttribute("useOnKeyDown", false)
+	-- Both phases: Blizzard's handler acts on the one the key-down CVar picks,
+	-- and PreClick runs on the same one (RS.ActsOnPhase).
+	row:RegisterForClicks("AnyDown", "AnyUp")
 	row.hl = row:CreateTexture(nil, "HIGHLIGHT")
 	row.hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
 	row.hl:SetBlendMode("ADD")
@@ -32,7 +31,7 @@ local function makeRow(frame, i)
 	row.name:SetSize(180, 10)
 	row.name:SetJustifyH("LEFT")
 	row.name:SetPoint("LEFT", row, "LEFT", 0, 0)
-	row:SetScript("PreClick", function(self, button) RS:RowPreClick(self, button) end)
+	row:SetScript("PreClick", function(self, button, down) RS:RowPreClick(self, button, down) end)
 	-- the rows cover the frame, so a Shift+drag that starts on one must move it
 	row:RegisterForDrag("LeftButton")
 	row:SetScript("OnDragStart", function() RS:LegacyDragStart() end)

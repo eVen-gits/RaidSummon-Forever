@@ -70,7 +70,7 @@ L["OptionZoneEnabled"] = "|cff9482c9RaidSummon:|r Opção de zona |cff00ff00enab
 L["OptionZoneDisabled"] = "|cff9482c9RaidSummon:|r Opção de zona |cffff0000disabled|r"
 L["OptionHelpPrint"] = [[
 |cff9482c9RaidSummon usage:|r
-/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | whisper | zone | kwlist | kwadd | kwremove }
+/rs or /raidsummon { clear | config | help | list | add | addall | remove | toggle | show | whisper | zone | kwlist | kwadd | kwremove }
  - |cff9482c9clear|r: Lista de invocação limpa.
  - |cff9482c9config|r: Abre o menu de configuração.
  - |cff9482c9help|r: Mostra uma lista de opções suportadas.
@@ -79,6 +79,7 @@ L["OptionHelpPrint"] = [[
  - |cff9482c9addall|r: Adicione todos os jogadores que não estão na zona atual ao quadro de invocação.
  - |cff9482c9remove|r: Remove um jogador do quadro de invocação (diferencia maiúsculas de minúsculas).
  - |cff9482c9toggle|r: Alterna a visibilidade do quadro de invocação.
+ - |cff9482c9show|r: Mostra o quadro de invocação.
  - |cff9482c9whisper|r: Habilita sussurros para o alvo invocado.
  - |cff9482c9zone|r: Ativar zona mencionada em anúncios.
  - |cff9482c9kwlist|r: Lista todas as palavras-chave de invocação ativas.
