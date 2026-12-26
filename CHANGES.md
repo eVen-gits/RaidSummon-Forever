@@ -4,6 +4,14 @@ RaidSummon Forever is a modified version of RaidSummon 5.4.0 by Tyche-Wild Growt
 (isitLoVe), licensed under the GNU General Public License v3.0. These notes are
 the dated statement of changes the licence asks for (section 5a).
 
+## 1.4.1 (2026-12-26)
+
+- Summoning now takes the targeted player off the list and announces it when your
+  Ritual of Summoning starts, however you started the cast: a raid board click,
+  the action bar, a key binding or a macro. Other warlocks see the removal at once,
+  so they do not start a second summon. A cast that is then interrupted leaves the
+  player off the list.
+
 ## 1.4.0 (2026-12-25)
 
 - The raid board's left-click now targets the row's player and casts Ritual of

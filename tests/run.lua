@@ -515,30 +515,62 @@ for _, keyDown in ipairs({ true, false }) do
 	end)
 end
 
-test("the announcement and removal wait for the cast to start", function()
-	local env = fresh({ roster = raid20() })
+test("the announcement and removal wait for the player's own ritual to start", function()
+	local env = fresh({ roster = raid20(), target = "Zeus" })
 	local RS = env.RS
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	RS:BoardRowPreClick(RS.board.waitingRows[1], "LeftButton", true)
+	eq(#env.sent, 0, "the click alone announces nothing")
+	eq(#RS.list, 1, "the click alone removes nothing")
 	RS:SummonCastStarted("UNIT_SPELLCAST_START", "party1", "guid", 698)
 	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 1459)
 	eq(#env.sent, 0, "other casts announce nothing")
+	eq(#RS.list, 1, "other casts remove nothing")
 	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
 	eq(#env.sent, 2, "whisper and raid message")
-	eq(env.sent[1].target, "Zeus", "whisper to the clicked row's player")
+	eq(env.sent[1].target, "Zeus", "whisper to the targeted player")
 	eq(env.comm[#env.comm][1], "RSRM", "removal synced")
-	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
-	eq(#env.sent, 2, "one click announces once")
+	eq(env.comm[#env.comm][2], "Zeus", "removal payload")
 end)
 
-test("a cast that starts long after the click is not announced", function()
-	local env = fresh({ roster = raid20() })
+test("the summoned player leaves the list, however the cast was started", function()
+	local env = fresh({ roster = raid20(), target = "Zeus" })
+	local RS = env.RS
+	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+	RS:OnCommReceived("RSADD", "Hera", "RAID", "Nyx")
+	eq(table.concat(RS.list, ","), "Zeus,Hera", "listed before")
+	-- no row click at all: action bar, key binding or macro
+	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(table.concat(RS.list, ","), "Hera", "only the summoned player is gone")
+	eq(#env.sent, 2, "announced")
+end)
+
+test("a summon started long after any click still removes the player", function()
+	local env = fresh({ roster = raid20(), target = "Zeus" })
 	local RS = env.RS
 	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 	RS:BoardRowPreClick(RS.board.waitingRows[1], "LeftButton", true)
 	env.state.time = env.state.time + 10
 	RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
-	eq(#env.sent, 0, "stale click")
+	eq(#RS.list, 0, "list is empty")
+end)
+
+test("the removal is not lost when the chat announcement raises an error", function()
+	local env = fresh({ roster = raid20(), target = "Zeus" })
+	local RS = env.RS
+	RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+	env.G.C_ChatInfo.SendChatMessage = function() error("chat refused") end
+	pcall(RS.SummonCastStarted, RS, "UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(#RS.list, 0, "list is empty")
+	eq(env.comm[#env.comm][1], "RSRM", "removal synced")
+end)
+
+test("a ritual on a target outside the raid announces and removes nothing", function()
+	local env = fresh({ roster = raid20(), target = "Stranger" })
+	env.RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+	env.RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(#env.sent, 0, "announced")
+	eq(#env.RS.list, 1, "list")
 end)
 
 test("legacy rows refuse a wrong target and ask for a removal once, not once per click phase", function()
@@ -897,7 +929,7 @@ test("the TOC targets Forever, names its saved variables and lists existing file
 	local toc = readAll("RaidSummonForever/RaidSummonForever.toc")
 	eq(toc:match("## Interface: (%d+)"), "16001", "interface")
 	eq(toc:match("## SavedVariables: (%S+)"), "RaidSummonForeverDB", "saved variables")
-	eq(toc:match("## Version: (%S+)"), "1.4.0", "version")
+	eq(toc:match("## Version: (%S+)"), "1.4.1", "version")
 	local count = 0
 	for line in toc:gmatch("[^\r\n]+") do
 		if not line:match("^#") and line:match("%S") then
