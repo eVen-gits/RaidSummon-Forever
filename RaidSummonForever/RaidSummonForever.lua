@@ -283,7 +283,6 @@ function RS:OnEnable()
 	self:RegisterEvent("PLAYER_ROLES_ASSIGNED", "UpdateList")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	self:RegisterEvent("UNIT_SPELLCAST_START", "SummonCastStarted")
-	self:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", "SummonCastStarted")
 	self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", "FlushOutbox")
 	for _, event in ipairs({ "CHAT_MSG_RAID", "CHAT_MSG_PARTY", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER" }) do
 		self:RegisterEvent(event, "msgParser")
@@ -529,9 +528,10 @@ end
 
 -- Summoning -------------------------------------------------------------------
 
--- Checks run before the Ritual of Summoning is cast. Returns true when the
--- cast should go ahead and remembers whom it is for; SummonCastStarted
--- announces and syncs the removal once the cast starts.
+-- Checks run before the Ritual of Summoning is cast from a row. Returns true
+-- when the cast should go ahead. Who is summoned, and the announcement and
+-- removal, are decided from the player's own cast events, so a cast started any
+-- other way (action bar, key binding, macro) is handled the same.
 function RS:PrepareSummon(name, unitIsExplicit, unit)
 	if InCombatLockdown() then
 		print(L["Lockdown"])
@@ -562,24 +562,24 @@ function RS:PrepareSummon(name, unitIsExplicit, unit)
 		print(L["NotEnoughMana"])
 		return false
 	end
-	-- The cast may still fail (range, line of sight, no target); announce and
-	-- remove only when UNIT_SPELLCAST_START says it began.
-	self.pendingSummon = { name = name, at = GetTime() }
 	return true
 end
 
 local RITUAL_OF_SUMMONING_ID = 698
-local PENDING_SUMMON_SECONDS = 3
 
+-- The ritual counts as soon as it starts, not when it succeeds: removing the
+-- player then tells other warlocks not to start the same summon. An interrupted
+-- cast therefore leaves the player off the list. Only a listed player is
+-- announced. The local removal comes first so a refused chat message or addon
+-- message cannot leave the player listed.
 function RS:SummonCastStarted(_, unit, _, spellID)
 	if unit ~= "player" or issecretvalue(spellID) or spellID ~= RITUAL_OF_SUMMONING_ID then return end
-	local pending = self.pendingSummon
-	if not pending then return end
-	self.pendingSummon = nil
-	if GetTime() - pending.at > PENDING_SUMMON_SECONDS then return end
-	self:sendChatMsg(pending.name)
-	if hasValue(self.list, pending.name) then
-		self:Send(COMM_PREFIX_REMOVE, pending.name, "RAID")
+	local name = self:MenuRosterName({ unit = "target" })
+	if not name then return end
+	if self:RemoveFromList(name) then
+		self:UpdateList()
+		self:Send(COMM_PREFIX_REMOVE, name, "RAID")
+		self:sendChatMsg(name)
 	end
 end
 
