@@ -567,18 +567,6 @@ end
 
 local RITUAL_OF_SUMMONING_ID = 698
 
--- The roster name of the raid member the player has targeted, or nil. Matched
--- by unit identity because Forever's UnitName never equals the roster name.
-function RS:TargetRosterName()
-	local roster = self:getRaidMembers()
-	if not roster then return nil end
-	for n = 1, GetNumGroupMembers() do
-		local same = UnitIsUnit("target", "raid" .. n)
-		if not issecretvalue(same) and same and roster[n] then return roster[n].rName end
-	end
-	return nil
-end
-
 -- The ritual counts as soon as it starts, not when it succeeds: removing the
 -- player then tells other warlocks not to start the same summon. An interrupted
 -- cast therefore leaves the player off the list. Only a listed player is
@@ -586,7 +574,7 @@ end
 -- message cannot leave the player listed.
 function RS:SummonCastStarted(_, unit, _, spellID)
 	if unit ~= "player" or issecretvalue(spellID) or spellID ~= RITUAL_OF_SUMMONING_ID then return end
-	local name = self:TargetRosterName()
+	local name = self:MenuRosterName({ unit = "target" })
 	if not name then return end
 	if self:RemoveFromList(name) then
 		self:UpdateList()
