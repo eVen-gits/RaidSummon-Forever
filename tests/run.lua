@@ -574,6 +574,16 @@ test("a ritual on a raid member who is not listed announces nothing", function()
 	eq(table.concat(env.RS.list, ","), "Zeus", "list")
 end)
 
+test("a target whose surname Forever splits off is still found by unit identity", function()
+	local roster = raid20()
+	roster[2].name = "Elroy Jenkins"
+	local env = fresh({ roster = roster, target = "Elroy", targetSurname = "Jenkins" })
+	env.RS:OnCommReceived("RSADD", "Elroy Jenkins", "RAID", "Nyx")
+	env.RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(#env.RS.list, 0, "list")
+	eq(env.sent[1].target, "Elroy Jenkins", "whisper target")
+end)
+
 test("a ritual on a target outside the raid announces and removes nothing", function()
 	local env = fresh({ roster = raid20(), target = "Stranger" })
 	env.RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
