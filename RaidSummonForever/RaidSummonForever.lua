@@ -581,8 +581,9 @@ end
 
 -- The ritual counts as soon as it starts, not when it succeeds: removing the
 -- player then tells other warlocks not to start the same summon. An interrupted
--- cast therefore leaves the player off the list. The local removal comes first
--- so a refused chat message or addon message cannot leave the player listed.
+-- cast therefore leaves the player off the list. Only a listed player is
+-- announced. The local removal comes first so a refused chat message or addon
+-- message cannot leave the player listed.
 function RS:SummonCastStarted(_, unit, _, spellID)
 	if unit ~= "player" or issecretvalue(spellID) or spellID ~= RITUAL_OF_SUMMONING_ID then return end
 	local name = self:TargetRosterName()
@@ -590,8 +591,8 @@ function RS:SummonCastStarted(_, unit, _, spellID)
 	if self:RemoveFromList(name) then
 		self:UpdateList()
 		self:Send(COMM_PREFIX_REMOVE, name, "RAID")
+		self:sendChatMsg(name)
 	end
-	self:sendChatMsg(name)
 end
 
 -- Whether Blizzard's secure handler acts on this phase of a click. A button

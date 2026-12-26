@@ -155,6 +155,7 @@ end)
 test("announcements without a subzone, or with zone mentions off", function()
 	local env = fresh({ roster = raid20(), zone = "Orgrimmar", target = "Zeus" })
 	local function summon()
+		env.RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
 		env.RS:PrepareSummon("Zeus", false, "raid2")
 		env.RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
 	end
@@ -563,6 +564,14 @@ test("the removal is not lost when the chat announcement raises an error", funct
 	pcall(RS.SummonCastStarted, RS, "UNIT_SPELLCAST_START", "player", "guid", 698)
 	eq(#RS.list, 0, "list is empty")
 	eq(env.comm[#env.comm][1], "RSRM", "removal synced")
+end)
+
+test("a ritual on a raid member who is not listed announces nothing", function()
+	local env = fresh({ roster = raid20(), target = "Hera" })
+	env.RS:OnCommReceived("RSADD", "Zeus", "RAID", "Nyx")
+	env.RS:SummonCastStarted("UNIT_SPELLCAST_START", "player", "guid", 698)
+	eq(#env.sent, 0, "announced")
+	eq(table.concat(env.RS.list, ","), "Zeus", "list")
 end)
 
 test("a ritual on a target outside the raid announces and removes nothing", function()
